@@ -1,0 +1,189 @@
+import {readFeed,followFeed} from './live-feed.mjs';
+import {publicLabel} from './public-label.mjs';
+import {cruxCharacters,cruxFrame} from './crux-characters.mjs';
+import {normalizeBacklog,cabinetState} from './backlog-cabinet.mjs';
+import {normalizeOrchestrator,orchestratorState} from './orchestrator-screen.mjs';
+import {normalizeTicketFiles,ticketId as ticket,prNumber as pr} from './ticket-dossiers.mjs';
+import {activeSlotModel,splitSlotModel} from './slot-model.mjs';
+import {isReadOnlySlot,readOnlyReason} from './slot-write-access.mjs';
+
+const CLS={active:'Active',free:'Free',waiting:'Waiting',unknown:'Unknown'};
+const ROLES={implementer:'Implementation',planner:'Planning',spec:'Spec review',rules:'Rules review',git:'Git backup',other:'Other'};
+const EXPIRE_MS=2*60*60_000;
+const STALE_MS=40*60_000;
+const GATES={active:'In progress',waiting:'Waiting',idle:'Free',unknown:'Unknown'};
+const known=(o,v)=>Object.prototype.hasOwnProperty.call(o,v);
+const plain=(v,n)=>typeof v==='string'&&v.length<=n&&v.length>0;
+const unknown=id=>({id,state:'unknown',role:'other',label:'No verified state.'});
+const empty=()=>Array.from({length:6},(_,i)=>unknown(i+1));
+export function validateLive(data){
+ if(data?.version!==1||typeof data.observedAt!=='string'||!Number.isFinite(Date.parse(data.observedAt))
+ ||!Array.isArray(data.slots)||data.slots.length!==6)return null;
+ const slots=empty();
+ const seen=new Set();
+ for(const s of data.slots){
+  if(!s||!Number.isInteger(s.id)||s.id<1||s.id>6||seen.has(s.id)||!known(CLS,s.state)||!known(ROLES,s.role)||!plain(s.label,180))return null;
+  seen.add(s.id);slots[s.id-1]={id:s.id,state:s.state,role:s.role,label:s.label,ticket:ticket(s.ticket)?s.ticket:null,pr:pr(s.pr)?s.pr:null};
+ }
+ const g=data.gate;
+ if(!known(GATES,g?.state)||!plain(g.label,180))return null;
+ return {version:1,observedAt:data.observedAt,slots,gate:{state:g.state,label:g.label,pr:pr(g.pr)?g.pr:null},backlog:normalizeBacklog(data.backlog),orchestrator:normalizeOrchestrator(data.orchestrator),ticketFiles:normalizeTicketFiles(data.ticketFiles)};
+}
+export function liveView(snapshot,now){
+ if(!snapshot)return {slots:empty(),backlog:null,orchestrator:null,ticketFiles:null,time:'No snapshot received',stale:true,retained:false,gate:{state:'unknown',label:'No verification observed.'}};
+ const delta=Math.max(0,now-Date.parse(snapshot.observedAt));
+ const stale=delta>STALE_MS, expired=delta>EXPIRE_MS;
+ const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(snapshot.observedAt));
+ return {slots:expired?empty():snapshot.slots,backlog:expired?null:snapshot.backlog,orchestrator:expired?null:snapshot.orchestrator,ticketFiles:expired?null:snapshot.ticketFiles,time:date,stale,expired,retained:true,gate:expired?{state:'unknown',label:'Last snapshot too old.'}:snapshot.gate};
+}
+// Only an explicit marker from the publisher confirms a running test process.
+// The general gate can also be busy with formatting, a merge, or another check.
+export const isRunningTestLabel=label=>typeof label==='string'&&/^(?:Tests en cours|Tests running)(?:$|\s*:\s+\S)/.test(label);
+export function testMonitorState(gate,freshness){
+ if(freshness?.stale||freshness?.expired||!known(GATES,gate?.state)||gate.state==='unknown')
+  return {status:'unknown',text:'Tests unverified'};
+ if(gate.state==='active'&&isRunningTestLabel(gate.label))
+  return {status:'running',text:'Tests running'};
+ return {status:'off',text:'No test reported'};
+}
+const benches=['bench1','bench2','bench3'];
+const seats=['rest','rest2','rest3','rest4','rest5','rest6'];
+const roomRoles={planner:'plan',spec:'spec',rules:'rules'};
+const keepsBench=s=>s.role==='implementer'&&(s.state==='active'||(s.state==='waiting'&&ticket(s.ticket)));
+const isDiagnosing=s=>s?.role==='other'&&s.state==='active'&&/^(?:Diagnostic en cours|Diagnosing|Diagnostic running)(?:$|\s*:\s+\S)/.test(publicLabel(splitSlotModel(s.label).label));
+export function stationAssignments(slots,previous=[]){
+ const available=new Set(benches), reservations=new Map();
+ // Keep every existing reservation before assigning any newcomers.
+ for(const [i,s] of slots.entries()){
+  const bench=previous[i]?.role;
+  if(keepsBench(s)&&available.delete(bench))reservations.set(s.id,bench);
+ }
+ for(const state of ['active','waiting'])for(const s of slots){
+  if(s.state!==state||!keepsBench(s)||reservations.has(s.id)||!available.size)continue;
+  const bench=available.values().next().value;
+  available.delete(bench);reservations.set(s.id,bench);
+ }
+ const waiting=slots.filter(s=>s.role!=='git'&&s.state==='waiting'&&!reservations.has(s.id));
+ const overflow=slots.filter(s=>s.state==='active'&&s.role==='implementer'&&!reservations.has(s.id));
+ const free=slots.filter(s=>s.state==='free'||(s.role==='git'&&s.state!=='unknown'));
+ const lounge=[...waiting,...overflow,...free];
+ const compact=lounge.length===6&&!free.length;
+ const seating=compact?'compact':waiting.length||overflow.length?'shared':undefined;
+ const loungeRoles=new Map(lounge.map((s,i)=>[s.id,{role:i===5&&!compact?'climb':seats[i],kind:s.role==='git'?'free':s.state,seating}]));
+ const standing=['wait1','wait2','wait3','wait4','wait5','wait6'];
+ const diagnostics=slots.filter(isDiagnosing);
+ return slots.map(s=>{
+  if(s.state==='unknown')return {role:'rest',kind:'unknown'};
+  const bench=reservations.get(s.id);
+  if(bench)return {role:bench,kind:s.state};
+  if(loungeRoles.has(s.id))return loungeRoles.get(s.id);
+  if(diagnostics.length===1&&diagnostics[0].id===s.id)return {role:'diagnostic',kind:'active'};
+  return {role:roomRoles[s.role]??standing.shift(),kind:'active'};
+ });
+}
+function appendPR(node,n){
+ if(!pr(n))return;
+ const a=document.createElement('a');a.textContent='#'+n;a.href='https://github.com/frguthmann/Agentic_WebGPU/pull/'+n;
+ a.target='_blank';a.rel='noopener noreferrer';node.append(' ',a);
+}
+export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
+ const el=id=>document.getElementById(id);
+ const out=el('live-source'),roster=el('live-roster'),gate=el('live-gate'),
+  writeWarning=el('live-write-warning'),modelNote=el('live-model-note');
+ let snapshot=null,pollId=null,stopFeed=null,refreshId=null,shown=false,clock=null,rosterClock=null,err=false,missingFeed=false;
+ function draw(){
+  if(!shown)return;
+  const view=liveView(snapshot,Date.now());
+  const stateHint=!view.retained?(err?'Feed unavailable. No status assumed.':'Waiting for the first snapshot.'):(view.expired?'Data too old · states unknown.':view.stale?'Last known state, possibly outdated.':err?'Last known state; refresh unavailable.':'Last observed state.');
+  const msg=[view.time,stateHint].join(' · ');
+  if(out.textContent!==msg)out.textContent=msg;
+  // Ticket changes and expiry do not redraw or reassign the six Crux.
+  const freshness={stale:view.stale||err||missingFeed,expired:view.expired};
+  const readOnlyNames=view.slots.filter(s=>isReadOnlySlot(s,freshness)).map(s=>cruxCharacters[s.id-1].name);
+  const warning=readOnlyNames.length?'Read-only · '+readOnlyNames.join(', ')+' · write access unavailable':'';
+  writeWarning.hidden=!warning;
+  if(writeWarning.textContent!==warning)writeWarning.textContent=warning;
+  modelNote.hidden=!view.slots.some(s=>activeSlotModel(s,freshness)?.requested);
+  onBacklog(cabinetState(view.backlog,freshness),view.ticketFiles);
+  onOrchestrator(orchestratorState(view.orchestrator,freshness));
+  gate.textContent=freshness.stale?'Last check unverified.':GATES[view.gate.state]+' · '+publicLabel(view.gate.label);
+  if(!freshness.stale)appendPR(gate,view.gate.pr);
+  const key=JSON.stringify(view.slots)+JSON.stringify(view.gate);
+  const viewKey=key+String(freshness.stale);
+  if(rosterClock===viewKey){onDossiers(view.slots,view.gate,view.ticketFiles,freshness,view.orchestrator);return;}
+  rosterClock=viewKey;
+  roster.replaceChildren();
+  for(const s of view.slots){
+   const actorIndex=s.id-1,{name,accessory,color}=cruxCharacters[actorIndex];
+   const automatic=s.role==='git';
+   const idleCrux=automatic&&s.state!=='unknown';
+   const readOnly=isReadOnlySlot(s,freshness);
+   const plannerStale=freshness.stale&&s.role==='planner'&&s.state==='active';
+   const li=document.createElement('li');li.dataset.state=idleCrux?'free':plannerStale?'unknown':s.state;li.dataset.cruxId=s.id;
+   if(readOnly)li.dataset.writeAccess='read-only';
+   const portrait=document.createElement('img');portrait.className='live-crux-portrait';portrait.alt='';
+   portrait.width=128;portrait.height=140;portrait.src='./actors/'+cruxFrame(actorIndex,'stand')+'.png';
+   portrait.style.setProperty('--crux-color',color);
+   const detail=document.createElement('div');detail.className='live-crux-detail';
+   const caption=document.createElement('div');caption.className='live-crux-caption';
+   const strong=document.createElement('strong');strong.textContent=name;
+   const costume=document.createElement('span');costume.className='live-crux-costume';costume.textContent=accessory;
+   const status=document.createElement('span');status.className='live-crux-status';status.textContent=plannerStale?'Last snapshot':CLS[idleCrux?'free':s.state];
+   if(readOnly){status.textContent='Read-only';status.title=readOnlyReason;}
+   const role=document.createElement('span');role.className='live-crux-role';role.textContent=automatic?'No station':isDiagnosing(s)?'Diagnostic':ROLES[s.role];
+   const task=document.createElement('p');task.textContent=automatic?(idleCrux?'Crux available.':'No recent state verified.'):(s.ticket?s.ticket+' · ':'')+
+    (readOnly?readOnlyReason:isReadOnlySlot(s,{})?'Last write access unverified.':publicLabel(splitSlotModel(s.label).label));
+   if(!automatic)appendPR(task,s.pr);
+   caption.append(strong,costume,status);
+   const model=activeSlotModel(s,freshness);
+   if(model){
+    const badge=document.createElement('span');badge.className='live-crux-model';
+    badge.dataset.evidence=model.requested?'requested':'confirmed';
+    if(model.stale)badge.dataset.stale='true';
+    badge.textContent=model.text;badge.title=model.description;
+    badge.setAttribute('aria-hidden','true');
+    const explanation=document.createElement('span');explanation.className='live-crux-model-description';
+    explanation.textContent=model.description;
+    caption.append(badge,explanation);
+   }
+   detail.append(caption,role,task);li.append(portrait,detail);roster.append(li);
+  }
+  if(clock!==key){clock=key;onChange(view.slots);}
+  onDossiers(view.slots,view.gate,view.ticketFiles,freshness,view.orchestrator);
+ }
+ function accept(state){
+  if(state===null){err=false;missingFeed=true;return;}
+  const next=validateLive(state);
+  if(!next)throw Error('protocol');
+  if(!snapshot||Date.parse(next.observedAt)>=Date.parse(snapshot.observedAt))snapshot=next;
+  err=false;
+  missingFeed=false;
+ }
+ async function refresh(){
+  if(!shown||document.hidden||refreshId)return;
+  const call=new AbortController();refreshId=call;
+  const deadline=setTimeout(()=>call.abort(),9000);
+  try{
+   accept(await readFeed(call.signal));
+  }catch{if(refreshId===call)err=true;}
+  finally{clearTimeout(deadline);if(refreshId===call)refreshId=null;draw();}
+ }
+ function abort(){if(refreshId)refreshId.abort();refreshId=null;}
+ function pause(){clearInterval(pollId);pollId=null;stopFeed?.();stopFeed=null;abort();}
+ // The state arrives when it changes. The timer only lets its age show.
+ function watch(){
+  draw();
+  pollId=setInterval(draw,20000);
+  stopFeed=followFeed(state=>{try{accept(state);}catch{err=true;}draw();},()=>{err=true;draw();});
+ }
+ function set(visible){
+  shown=visible;pause();clock=null;rosterClock=null;
+  if(shown){draw();refresh();if(!document.hidden)watch();}
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)pause();
+  else if(shown&&!pollId){refresh();watch();}
+ });
+ el('live-refresh').addEventListener('click',refresh);
+ return {set,refresh};
+}

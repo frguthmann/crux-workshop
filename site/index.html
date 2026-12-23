@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A retro workshop following a ticket from planning to Git backup.">
+<title>The Crux Workshop</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body class="live-view">
+<main class="shell">
+<header class="top">
+  <div class="brand"><div class="emblem" aria-hidden="true">▦</div><div><p class="overline">CONTROL DESK</p><h1>The Crux Workshop</h1></div></div>
+  <div class="mode-switch"><span class="demo" id="mode-label"><i></i> Live tracking</span><button class="quiet" type="button" id="mode-toggle" aria-pressed="false">View demo</button></div>
+</header>
+<section class="live-controls controls" aria-label="WebGPU tracking"><div class="status"><p class="overline">WEBGPU DATA</p><h2>Crux at work</h2><p id="live-source" aria-live="polite">Waiting for the first snapshot.</p></div><div class="buttons"><button type="button" id="live-refresh">Refresh</button></div></section>
+<section class="controls simulation-controls" aria-label="Simulation controls">
+ <div class="status" aria-live="polite"><p class="overline" id="step"></p><h2 id="phase"></h2><p id="description"></p></div>
+ <div class="buttons"><button id="restart" class="quiet" type="button">Restart</button><button id="play" class="secondary" type="button" aria-pressed="false">Play journey</button><button id="next" type="button">Next step</button></div>
+ <ol class="timeline" id="timeline" aria-label="Ticket stages"></ol>
+</section>
+<section class="viewport" aria-label="The Crux Workshop">
+  <div class="bar"><div id="count" aria-live="polite"></div><button id="backlog-glance" class="backlog-glance quiet" type="button" aria-haspopup="dialog" aria-controls="backlog-dialog">Tickets · unverified</button><div class="legend"><span><i class="yellow"></i> Tickets</span><span><i class="blue"></i> Git backup</span></div></div>
+  <p id="live-write-warning" role="status" hidden></p>
+  <p id="live-model-note" hidden>* Requested model, not confirmed.</p>
+  <div class="scroller" id="scroller" tabindex="0" aria-label="Workshop map, horizontally scrollable">
+    <div class="map" id="map"><img src="./atelier.webp" class="plate" width="1536" height="1024" alt="Single-floor workshop: yellow aisle between stations, blue trolley route, sofa and data centre.">
+    <div id="stations" class="layer"></div><div id="sprites" class="layer" aria-hidden="true"></div>
+    <div id="live-bench-waits" class="layer" role="group" aria-label="Workbench waits"></div>
+    <svg class="live-bench-fronts layer" viewBox="0 0 1536 1024" aria-hidden="true" focusable="false">
+      <defs><clipPath id="live-bench-front-clip"><path d="M352 459H497L495 540H347V494Z M519 459H671L668 540H515V494Z M688 459H834L836 540H687Z"/></clipPath></defs>
+      <image href="./atelier.webp" width="1536" height="1024" clip-path="url(#live-bench-front-clip)"/>
+    </svg>
+    <img id="wallclimber" class="wall-crux" src="./actors/upper-hold.png" alt="" aria-hidden="true"><div id="deskfx" class="layer" aria-hidden="true"></div>
+    <span class="orchestrator-eyes" id="orchestrator-eyes" aria-hidden="true"><span class="orchestrator-gaze"><i></i><i></i></span></span>
+    <button id="orchestrator-monitor" class="orchestrator-monitor" type="button" aria-haspopup="dialog" aria-controls="orchestrator-dialog" aria-label="Open Jarvis’s screen · activity unverified" data-kind="unknown">
+      <span class="orchestrator-crt" aria-hidden="true">
+        <span class="orchestrator-masthead"><span class="orchestrator-led"></span>JARVIS<span id="orchestrator-freshness">?</span></span>
+        <span id="orchestrator-current">Unverified</span>
+        <span id="orchestrator-monitor-events"></span>
+      </span>
+    </button>
+    <div id="automatic-consoles" class="layer" role="group" aria-label="Jarvis’s automatic stations">
+      <a class="automatic-console automatic-final" data-console="final" data-state="unknown">
+        <span class="automatic-console-name">Final check</span>
+        <span class="automatic-console-crt">
+          <span class="automatic-console-machine automatic-scanner" aria-hidden="true"><i></i><b></b></span>
+          <span class="automatic-console-copy"><strong data-console-label>Unverified</strong><span data-console-reason></span><span data-console-dossier></span></span>
+        </span>
+      </a>
+      <a class="automatic-console automatic-git" data-console="git" data-state="unknown">
+        <span class="automatic-console-name">Git backup</span>
+        <span class="automatic-console-crt">
+          <span class="automatic-console-machine automatic-rack" aria-hidden="true"><i></i><b></b><em></em></span>
+          <span class="automatic-console-copy"><strong data-console-label>Unverified</strong><span data-console-reason></span><span data-console-dossier></span></span>
+        </span>
+      </a>
+    </div>
+    <div id="diagnostic-device" class="diagnostic-device" aria-hidden="true">
+      <svg viewBox="0 0 160 84" focusable="false">
+        <path d="M1 57h141l17 14-9 12H5z" fill="#252036" stroke="#18162d" stroke-width="4"/>
+        <path d="M11 53h138l7 14H5z" fill="#8275a8" stroke="#292341" stroke-width="4"/>
+        <path d="M73 5h74v53H73z" fill="#655481" stroke="#211d37" stroke-width="4"/>
+        <path d="M80 10h60v34H80z" fill="#221d39" stroke="#a591c8" stroke-width="3"/>
+        <path class="diagnostic-wave" d="M85 28h8l6 9 10-20 8 15 7-5h11" fill="none" stroke="#d4bcff" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M82 50h10m6 0h8m9 0h5" stroke="#bfa9ed" stroke-width="3"/>
+        <path d="M23 60h34m7 0h8m9 0h42" stroke="#c6acd9" stroke-width="2"/>
+        <circle cx="133" cy="50" r="2.8" fill="#f3bb75"/>
+      </svg>
+    </div>
+    <button id="backlog-cabinet" class="scene-backlog" type="button" aria-haspopup="dialog" aria-controls="backlog-dialog" aria-label="Open ticket cabinet · snapshot unverified" data-kind="unknown">
+      <svg viewBox="0 0 220 288" aria-hidden="true" focusable="false">
+        <ellipse cx="112" cy="279" rx="105" ry="8" fill="#19243a" opacity=".8"/>
+        <path d="M18 5h182l15 17-11 255H14L5 22z" fill="#1e293e" stroke="#131d33" stroke-width="4"/>
+        <path d="M18 5h182l15 17H5z" fill="#889dc1" stroke="#263856" stroke-width="3"/>
+        <path d="M22 8h174l6 7H16z" fill="#a5b7d6" opacity=".77"/>
+        <path d="M7 23h206l-10 248H16z" fill="#4a648a" stroke="#263856" stroke-width="3"/>
+        <path d="M13 25h5l7 239h-6zM203 25h5l-8 239h-5z" fill="#a5b7d6" opacity=".75"/>
+        <path d="M23 27h174v53H23zm0 58h174v52H23zm0 61h174v53H23zm0 58h174v52H23z" fill="#233654" stroke="#131f36" stroke-width="3"/>
+        <path d="M25 74h170v5H25zm0 57h170v5H25zm0 62h170v5H25zm0 57h170v5H25z" fill="#8ca7c8"/>
+        <path d="M22 269h14v11H23zm164 0h14l-2 11h-12z" fill="#1d2b45"/>
+        <text x="109" y="16" class="cabinet-title">TICKETS</text>
+        <text x="193" y="16" class="cabinet-state-tag" data-cabinet-status>?</text>
+        <g data-shelf="ready" class="drawer-ready">
+          <text x="30" y="42" data-drawer-label class="drawer-label">READY · —</text>
+          <text x="30" y="62" data-drawer-note class="drawer-note">UNVERIFIED</text>
+          <g data-drawer-folder transform="translate(27 49)" visibility="hidden"><path d="M1 3h7l4-3h18l5 3h18l-2 21H2z"/><text x="26" y="18" font-size="19" textLength="49" lengthAdjust="spacingAndGlyphs"></text></g>
+          <g data-drawer-folder transform="translate(84 49)" visibility="hidden"><path d="M1 3h7l4-3h18l5 3h18l-2 21H2z"/><text x="26" y="18" font-size="19" textLength="49" lengthAdjust="spacingAndGlyphs"></text></g>
+          <g data-drawer-folder transform="translate(141 49)" visibility="hidden"><path d="M1 3h7l4-3h18l5 3h18l-2 21H2z"/><text x="26" y="18" font-size="19" textLength="49" lengthAdjust="spacingAndGlyphs"></text></g>
+          <g data-drawer-folder transform="translate(27 106)" visibility="hidden"><path d="M1 3h7l4-3h18l5 3h18l-2 21H2z"/><text x="26" y="18" font-size="19" textLength="49" lengthAdjust="spacingAndGlyphs"></text></g>
+          <g data-drawer-folder transform="translate(84 106)" visibility="hidden"><path d="M1 3h7l4-3h18l5 3h18l-2 21H2z"/><text x="26" y="18" font-size="19" textLength="49" lengthAdjust="spacingAndGlyphs"></text></g>
+          <g data-drawer-folder transform="translate(141 106)" visibility="hidden"><path d="M1 3h7l4-3h18l5 3h18l-2 21H2z"/><text x="26" y="18" font-size="19" textLength="49" lengthAdjust="spacingAndGlyphs"></text></g>
+          <text x="189" y="42" data-drawer-extra class="drawer-extra"></text>
+        </g>
+        <g data-shelf="blocked" class="drawer-blocked">
+          <text x="30" y="161" data-drawer-label class="drawer-label">WAITING · —</text>
+          <text x="30" y="182" data-drawer-note class="drawer-note">NO COUNT</text>
+          <g data-drawer-folder transform="translate(28 168)" visibility="hidden"><path d="M1 3h7l4-3h22l5 3h34l-2 21H2z"/><text x="37" y="17" font-size="15"></text></g>
+          <g data-drawer-folder transform="translate(106 168)" visibility="hidden"><path d="M1 3h7l4-3h22l5 3h34l-2 21H2z"/><text x="37" y="17" font-size="15"></text></g>
+          <g data-drawer-folder transform="translate(28 225)" visibility="hidden"><path d="M1 3h7l4-3h22l5 3h34l-2 21H2z"/><text x="37" y="17" font-size="15"></text></g>
+          <g data-drawer-folder transform="translate(106 225)" visibility="hidden"><path d="M1 3h7l4-3h22l5 3h34l-2 21H2z"/><text x="37" y="17" font-size="15"></text></g>
+          <text x="189" y="161" data-drawer-extra class="drawer-extra"></text>
+        </g>
+      </svg>
+    </button>
+    <div id="live-dossiers" class="layer" role="group" aria-label="Tickets at stations"></div>
+    <button id="folder" class="folder" type="button" aria-label="Open ticket T-0165"><svg class="ticket-art" aria-hidden="true" focusable="false"></svg></button>
+    </div>
+  </div>
+  <p class="mobilehint">Drag the map or select a station below.</p>
+  <div id="station-list" class="station-list" aria-label="Select a station"></div>
+</section>
+<section class="below live-details" aria-label="Tracking details"><section class="card"><p class="overline">INTERNAL AGENTS</p><h2>The six Crux</h2><ol class="live-roster" id="live-roster"></ol></section><section class="card"><p class="overline">OUTSIDE THE SIX SLOTS</p><h2>Final verification</h2><p id="live-gate"></p><p>One full check at a time.</p></section></section>
+<div class="below simulation-details">
+ <section class="card info" aria-labelledby="detail-title"><p class="overline">SELECTED STATION</p><h2 id="detail-title">Planner’s desk</h2><p id="detail"></p><p id="station-state"></p></section>
+ <section class="card review" aria-labelledby="review-title"><p class="overline">THE TWO REVIEWS</p><h2 id="review-title">One ticket, two perspectives</h2><div class="stamps"><span id="spec">Spec</span><span id="rules">Rules</span><span id="merge">Merge</span></div><p id="reviews">Both stations review the same ticket.</p></section>
+</div>
+<dialog id="orchestrator-dialog" aria-labelledby="orchestrator-title" aria-describedby="orchestrator-status-description">
+ <div class="dialog-top"><div><p class="overline">CONTROL DESK</p><h2 id="orchestrator-title">Jarvis’s log</h2></div><form method="dialog"><button class="quiet" type="submit" aria-label="Close Jarvis’s log">Close</button></form></div>
+ <p id="orchestrator-status-description" aria-live="polite">No orchestration activity verified.</p>
+ <p id="orchestrator-current-detail" hidden></p>
+ <h3 id="orchestrator-history-title" hidden>Recent actions</h3>
+ <p id="orchestrator-history-note" hidden>No previous action in this snapshot.</p>
+ <ol id="orchestrator-history" hidden aria-labelledby="orchestrator-history-title"></ol>
+</dialog>
+<dialog id="backlog-dialog" aria-labelledby="backlog-title" aria-describedby="backlog-status">
+ <div class="dialog-top"><div><p class="overline">WEBGPU TRACKING</p><h2 id="backlog-title">Ticket cabinet</h2></div><form method="dialog"><button class="quiet" type="submit" aria-label="Close cabinet">Close</button></form></div>
+ <p id="backlog-status" aria-live="polite">No verified ticket snapshot.</p>
+ <div id="backlog-lists" class="backlog-lists" hidden>
+  <section class="backlog-shelf ready" aria-labelledby="backlog-ready-title">
+   <h3 id="backlog-ready-title">Ready · <span id="backlog-ready-count"></span></h3>
+   <p id="backlog-ready-empty" hidden></p>
+   <ul id="backlog-ready-list" aria-label="Ready ticket numbers"></ul>
+  </section>
+  <section class="backlog-shelf blocked" aria-labelledby="backlog-blocked-title">
+   <h3 id="backlog-blocked-title">Waiting (blocked) · <span id="backlog-blocked-count"></span></h3>
+   <p id="backlog-blocked-empty" hidden></p>
+   <ul id="backlog-blocked-list" aria-label="Blocked ticket numbers"></ul>
+  </section>
+ </div>
+</dialog>
+<dialog id="dossier" aria-labelledby="dossier-title">
+ <div class="dialog-top"><div><p class="overline">TICKET · FICTIONAL SCENARIO</p><h2 id="dossier-title">T‑0165 · Texture inventory</h2></div><form method="dialog"><button class="quiet" type="submit" aria-label="Close ticket">Close</button></form></div>
+ <p id="dossier-status"></p><p id="dossier-pr"></p>
+ <div class="dossier-links"><a id="task-link" href="https://github.com/frguthmann/Agentic_WebGPU/blob/3fe31167e09a9462c085312507726c824681ec48/tasks/active/T-0165-frame-graph-texture-inventory.md" target="_blank" rel="noopener noreferrer">View ticket T‑0165</a><a href="https://github.com/frguthmann/Agentic_WebGPU/pull/306" target="_blank" rel="noopener noreferrer">Open PR #306</a></div>
+ <p class="dialog-note">The links are real. The workshop stage belongs to the demonstration scenario.</p>
+</dialog>
+<footer class="simulation-details">Fictional scenario. No repository access or changes to live tracking.</footer><footer class="live-details">Live view of a loop of AI agents writing a WebGPU engine. The scene illustrates roles; the states come from the loop's own script. The repository is private, so its links open only for people who have access. <a href="https://frguthmann.github.io/agentic-webgpu-stats/">The loop in numbers</a>.</footer>
+</main>
+</body></html>
