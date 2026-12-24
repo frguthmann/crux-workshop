@@ -448,18 +448,18 @@ const liveDossiers=createWorkstationDossiers($('live-dossiers'));
 const liveBenchWaits=createBenchWaits($('live-bench-waits'));
 const board=createLiveBoard({
  onChange:showLive,onBacklog:backlog.update,onOrchestrator:orchestrator.update,
- onDossiers:(slots,gate,files,freshness,orchestratorState)=>{
+ onDossiers:(slots,gate,files,freshness,orchestratorState,telemetrySlots)=>{
   diagnosticFresh=!freshness.stale&&!freshness.expired;
   plannerStale=!!freshness.stale;
   $('diagnostic-device').dataset.active=String(diagnosticFresh&&liveAssignments.some(a=>a.role==='diagnostic'&&a.kind==='active'));
   liveDossiers.update(workstationDossiers(slots,liveAssignments,gate,files,freshness).filter(d=>d.role!=='final'&&d.role!=='git'&&(d.role!=='diagnostic'||diagnosticFresh)));
-  updateAutomaticConsoles($('automatic-consoles'),automaticConsoleStates(slots,gate,freshness,orchestratorState));
+  updateAutomaticConsoles($('automatic-consoles'),automaticConsoleStates(telemetrySlots,gate,freshness,orchestratorState));
   const waits=workstationWaitStatuses(slots,liveAssignments,gate,freshness);
   liveTestingBenches=new Set(waits.filter(row=>row.kind==='testing').map(row=>row.role));
   liveModels=workstationModelBadges(slots,liveAssignments,freshness);
   liveBenchWaits.update(waits);
   for(const [i,s] of slots.entries()){
-   const card=$('live-roster').querySelector('[data-crux-id="'+s.id+'"]'), status=card?.querySelector('.live-crux-status');
+   const card=$('live-roster').querySelector('[data-crux-id="'+(i+1)+'"]'), status=card?.querySelector('.live-crux-status');
    if(!status||s.state!=='waiting'||card.dataset.writeAccess==='read-only')continue;
    const testing=visualKind(liveAssignments[i]?.role,s.state)==='active';
    card.dataset.state=testing?'active':'waiting';status.textContent=testing?'Testing':'Waiting';
