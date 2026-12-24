@@ -265,7 +265,7 @@ function showLive(slots){
   a.el.hidden=!next;
   if(!next){a.role='rest';a.point=null;a.walk=null;a.liveKind='unknown';continue;}
   // Why: A reservation keeps the same deck anchor and aisle endpoint when work pauses.
-  const visual=next.seating==='compact'?compactCouchSpot(next.role):roleCoords(next.role);
+  const visual=next.seating==='compact'&&isCouch(next.role)?compactCouchSpot(next.role):roleCoords(next.role);
   const goal=workPoint(next.role,visual);
   const old=a.role,oldKind=a.liveKind,oldVisual=a.liveVisual;
   const changed=oldVisual?.[0]!==visual[0]||oldVisual?.[1]!==visual[1];
