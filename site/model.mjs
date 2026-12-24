@@ -2,7 +2,7 @@ export const stations = [
  ['plan','Planning',14,31.9,'The planner Crux writes a ticket and puts it on the Ready pile only when it can be assigned.'],
  ['bench1','Workbench A',28,31.9,'The first workbench takes a ready ticket. A PR number can be added when the PR is opened.'],
  ['bench2','Workbench B',41,31.9,'An extra station can handle an independent ticket. An empty desk does not mean an agent is blocked.'],
- ['bench3','Workbench C',53,31.9,'A third workbench is available: there can be more stations than six Crux.'],
+ ['bench3','Workbench C',53,31.9,'A third workbench is available for independent implementation work.'],
  ['spec','Spec review',64,31.9,'The first screen checks the ticket criteria against the version sent to the scanner.'],
  ['rules','Rules review',76,31.9,'The second screen checks the rules on the same version. It need not wait for the spec review.'],
  ['final','Final check',89,31.9,'There is one final-check station: final tests, then a stamp only once the merge is confirmed.'],

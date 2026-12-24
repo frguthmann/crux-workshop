@@ -15,14 +15,14 @@ const GATES={active:'In progress',waiting:'Waiting',idle:'Free',unknown:'Unknown
 const known=(o,v)=>Object.prototype.hasOwnProperty.call(o,v);
 const plain=(v,n)=>typeof v==='string'&&v.length<=n&&v.length>0;
 const unknown=id=>({id,state:'unknown',role:'other',label:'No verified state.'});
-const empty=()=>Array.from({length:6},(_,i)=>unknown(i+1));
+const empty=(length=6)=>Array.from({length},(_,i)=>unknown(i+1));
 export function validateLive(data){
  if(data?.version!==1||typeof data.observedAt!=='string'||!Number.isFinite(Date.parse(data.observedAt))
- ||!Array.isArray(data.slots)||data.slots.length!==6)return null;
- const slots=empty();
+ ||!Array.isArray(data.slots)||![6,7].includes(data.slots.length))return null;
+ const slots=empty(data.slots.length);
  const seen=new Set();
  for(const s of data.slots){
-  if(!s||!Number.isInteger(s.id)||s.id<1||s.id>6||seen.has(s.id)||!known(CLS,s.state)||!known(ROLES,s.role)||!plain(s.label,180))return null;
+  if(!s||!Number.isInteger(s.id)||s.id<1||s.id>slots.length||seen.has(s.id)||!known(CLS,s.state)||!known(ROLES,s.role)||!plain(s.label,180))return null;
   seen.add(s.id);slots[s.id-1]={id:s.id,state:s.state,role:s.role,label:s.label,ticket:ticket(s.ticket)?s.ticket:null,pr:pr(s.pr)?s.pr:null};
  }
  const g=data.gate;
@@ -34,7 +34,7 @@ export function liveView(snapshot,now){
  const delta=Math.max(0,now-Date.parse(snapshot.observedAt));
  const stale=delta>STALE_MS, expired=delta>EXPIRE_MS;
  const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(snapshot.observedAt));
- return {slots:expired?empty():snapshot.slots,backlog:expired?null:snapshot.backlog,orchestrator:expired?null:snapshot.orchestrator,ticketFiles:expired?null:snapshot.ticketFiles,time:date,stale,expired,retained:true,gate:expired?{state:'unknown',label:'Last snapshot too old.'}:snapshot.gate};
+ return {slots:expired?empty(snapshot.slots.length):snapshot.slots,backlog:expired?null:snapshot.backlog,orchestrator:expired?null:snapshot.orchestrator,ticketFiles:expired?null:snapshot.ticketFiles,time:date,stale,expired,retained:true,gate:expired?{state:'unknown',label:'Last snapshot too old.'}:snapshot.gate};
 }
 // Only an explicit marker from the publisher confirms a running test process.
 // The general gate can also be busy with formatting, a merge, or another check.
@@ -67,10 +67,10 @@ export function stationAssignments(slots,previous=[]){
  const overflow=slots.filter(s=>s.state==='active'&&s.role==='implementer'&&!reservations.has(s.id));
  const free=slots.filter(s=>s.state==='free'||(s.role==='git'&&s.state!=='unknown'));
  const lounge=[...waiting,...overflow,...free];
- const compact=lounge.length===6&&!free.length;
+ const compact=lounge.length===7||(lounge.length===6&&!free.length);
  const seating=compact?'compact':waiting.length||overflow.length?'shared':undefined;
- const loungeRoles=new Map(lounge.map((s,i)=>[s.id,{role:i===5&&!compact?'climb':seats[i],kind:s.role==='git'?'free':s.state,seating}]));
- const standing=['wait1','wait2','wait3','wait4','wait5','wait6'];
+ const loungeRoles=new Map(lounge.map((s,i)=>[s.id,{role:i===6?(free.length?'climb':'wait7'):i===5&&!compact?'climb':seats[i],kind:s.role==='git'?'free':s.state,seating}]));
+ const standing=['wait1','wait2','wait3','wait4','wait5','wait6','wait7'];
  const diagnostics=slots.filter(isDiagnosing);
  return slots.map(s=>{
   if(s.state==='unknown')return {role:'rest',kind:'unknown'};
@@ -97,7 +97,7 @@ export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
   const stateHint=!view.retained?(err?'Feed unavailable. No status assumed.':'Waiting for the first snapshot.'):(view.expired?'Data too old · states unknown.':view.stale?'Last known state, possibly outdated.':err?'Last known state; refresh unavailable.':'Last observed state.');
   const msg=[view.time,stateHint].join(' · ');
   if(out.textContent!==msg)out.textContent=msg;
-  // Ticket changes and expiry do not redraw or reassign the six Crux.
+  // Ticket changes and expiry do not redraw or reassign the Crux.
   const freshness={stale:view.stale||err||missingFeed,expired:view.expired};
   const readOnlyNames=view.slots.filter(s=>isReadOnlySlot(s,freshness)).map(s=>cruxCharacters[s.id-1].name);
   const warning=readOnlyNames.length?'Read-only · '+readOnlyNames.join(', ')+' · write access unavailable':'';

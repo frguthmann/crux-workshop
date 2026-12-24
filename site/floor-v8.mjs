@@ -4,6 +4,8 @@ export const WEST=5.45,EAST=95.15;
 // In artwork coordinates (%), leave the yellow aisle open above the queue.
 // The standing cels fit between the lounge lamp and the garage, above the sofa back.
 const WAITING_SPOTS=[41.2,35.2,47.2,29.2,23.2,17.2].map(x=>[x,69.5]);
+// An extra standing position on the open tiles south of the queue, west of the garage.
+WAITING_SPOTS.push([44,85]);
 export const waitingSpot=role=>role.startsWith('wait')?WAITING_SPOTS[Number(role.slice(4))-1]:undefined;
 export const isBench=role=>/^bench[123]$/.test(role);
 export const isCouch=role=>/^rest[2-6]?$/.test(role);

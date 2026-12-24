@@ -207,9 +207,9 @@ for(const role of ['bench1','bench2','bench3']){
  assert.ok(dock[1]<poses[role][1]&&!inCounter(dock),'waiters use the same path behind the worktop');
 }
 const {cruxCharacters,cruxFrame}=await import('../site/crux-characters.mjs');
-assert.deepEqual(cruxCharacters.map(x=>x.id),[1,2,3,4,5,6]);
-assert.equal(new Set(cruxCharacters.map(x=>x.name)).size,6);
-assert.equal(new Set(cruxCharacters.map(x=>x.accessory)).size,6);
+assert.deepEqual(cruxCharacters.map(x=>x.id),[1,2,3,4,5,6,7]);
+assert.equal(new Set(cruxCharacters.map(x=>x.name)).size,7);
+assert.equal(new Set(cruxCharacters.map(x=>x.accessory)).size,7);
 for(let i=0;i<6;i++)assert.equal(cruxFrame(i,'stand'),'v5-a'+i+'-stand');
 console.log('Réservations stables actif/attente, pas de double établi ni de chevauchement au canapé.');
 for(let count=0;count<=6;count++){
@@ -235,6 +235,37 @@ for(let count=0;count<=6;count++){
  }
 }
 console.log('Activité sans poste représenté : silhouettes distinctes, trajets sans traverser les établis.');
+
+// The trial adds slot 7 without changing any of the original slot identities or demo.
+const trialSlots=[
+ {id:1,state:'active',role:'implementer',ticket:'T-0401'},
+ {id:2,state:'active',role:'implementer',ticket:'T-0402'},
+ {id:3,state:'active',role:'planner'},
+ {id:4,state:'active',role:'spec'},
+ {id:5,state:'active',role:'rules'},
+ {id:6,state:'active',role:'git'},
+ {id:7,state:'active',role:'implementer',ticket:'T-0403'}
+].map(s=>({...s,label:'Exemple'}));
+const trial=validateLive({...testLive,slots:[...trialSlots].reverse()});
+assert.deepEqual(trial.slots.map(s=>s.id),[1,2,3,4,5,6,7]);
+assert.equal(trial.slots[5].role,'git');
+assert.deepEqual(stationAssignments(trial.slots).map(a=>a.role),['bench1','bench2','plan','spec','rules','rest','bench3']);
+const held=stationAssignments(trial.slots);
+assert.equal(stationAssignments(trial.slots.map(s=>s.id===7?{...s,state:'waiting'}:s),held)[6].role,'bench3');
+assert.equal(liveView(trial,Date.parse(observedAt)+121*60_000).slots.length,7);
+assert.ok(liveView(trial,Date.parse(observedAt)+121*60_000).slots.every(s=>s.state==='unknown'));
+assert.equal(validateLive({...testLive,slots:trialSlots.slice(1)}),null);
+assert.equal(validateLive({...testLive,slots:[...trialSlots.slice(0,6),{...trialSlots[6],id:6}]}),null);
+assert.equal(validateLive({...testLive,slots:[...trialSlots,{...trialSlots[6],id:8}]}),null);
+for(const state of ['waiting','active','free'])for(const role of ['other','implementer']){
+ const assignments=stationAssignments(trialSlots.map(s=>({...s,state,role,ticket:null})));
+ assert.equal(new Set(assignments.map(a=>a.role)).size,7);
+ for(const a of assignments)assert.ok(a.seating==='compact'&&a.role.startsWith('rest')?compactCouchSpot(a.role):poses[a.role]??waitingSpot(a.role));
+}
+for(const frame of ['stand','write-0','write-1','build-0','build-1','walk-0','walk-1','walk-2','walk-3','sit-0','sit-1','sit-2','sit-3']){
+ const bytes=readFileSync(new URL('../site/actors/'+cruxFrame(6,frame)+'.png',import.meta.url));
+ assert.equal(bytes.readUInt32BE(16),128);assert.equal(bytes.readUInt32BE(20),140);
+}
 
 const {cabinetState}=await import('../site/backlog-cabinet.mjs');
 const backlogInput={ready:['T-0194','T-0195','T-00000001'],blocked:['T-0193']};
@@ -417,6 +448,15 @@ try{
  assert.equal(byClass(liveCard(5),'live-crux-status').textContent,'Last snapshot');
  assert.equal(byClass(liveCard(4),'live-crux-status').textContent,'Waiting');
  assert.equal(assignmentUpdates,updatesWhileFresh);
+ globalThis.fetch=async()=>({ok:true,json:async()=>JSON.stringify({...testLive,observedAt:new Date(now).toISOString(),slots:trialSlots})});
+ await board.refresh();
+ assert.equal(liveNodes.get('live-roster').children.length,7);
+ assert.equal(byClass(liveCard(6),'live-crux-role').textContent,'Implementation');
+ assert.equal(byClass(liveCard(6),'live-crux-portrait').src,'./actors/'+cruxFrame(6,'stand')+'.png');
+ assert.equal(byClass(liveCard(5),'live-crux-role').textContent,'No station');
+ globalThis.fetch=async()=>({ok:true,json:async()=>JSON.stringify({...testLive,observedAt:new Date(now).toISOString()})});
+ await board.refresh();
+ assert.equal(liveNodes.get('live-roster').children.length,6);
 }finally{
  board?.set(false);
  if(originalDocument===undefined)delete globalThis.document;else globalThis.document=originalDocument;
