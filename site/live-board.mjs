@@ -29,6 +29,38 @@ export function validateLive(data){
  if(!known(GATES,g?.state)||!plain(g.label,180))return null;
  return {version:1,observedAt:data.observedAt,slots,gate:{state:g.state,label:g.label,pr:pr(g.pr)?g.pr:null},backlog:normalizeBacklog(data.backlog),orchestrator:normalizeOrchestrator(data.orchestrator),ticketFiles:normalizeTicketFiles(data.ticketFiles)};
 }
+// The expanded feed has six agent slots and an independent Git operation.
+// Visual identities belong to the pool, not to telemetry role or slot numbers.
+export const visualSlots=slots=>slots.length===7?slots.filter(s=>s.id!==6):slots;
+const working=s=>s&&s.role!=='git'&&(s.state==='active'||s.state==='waiting');
+const sameWork=(a,b)=>working(a)&&working(b)&&a.role===b.role&&(
+ a.ticket&&b.ticket?a.ticket===b.ticket:a.pr&&b.pr?a.pr===b.pr:
+ a.id===b.id&&(!a.ticket||!b.ticket)&&(!a.pr||!b.pr));
+export function allocateVisualSlots(slots,previous=[]){
+ const current=visualSlots(slots), remaining=new Set(current), assigned=Array(current.length);
+ const put=(i,s)=>{assigned[i]=s;remaining.delete(s);};
+ // Retain a unique continuing reservation, even when its telemetry slot changes.
+ for(const [i,old] of previous.entries()){
+  const matches=[...remaining].filter(s=>sameWork(old,s));
+  const exact=matches.find(s=>s.id===old.id);
+  if(i<assigned.length&&(exact||matches.length===1))put(i,exact??matches[0]);
+ }
+ // New work gets an available, previously idle actor before reusing a released one.
+ const open=()=>Array.from({length:assigned.length},(_,i)=>i).filter(i=>!assigned[i]);
+ for(const s of current.filter(s=>remaining.has(s)&&working(s))){
+  const choices=open(), idle=choices.filter(i=>!working(previous[i]));
+  const pool=idle.length?idle:choices;
+  const preferred=pool.find(i=>previous[i]?.id===s.id);
+  put(preferred??pool[0],s);
+ }
+ // Keep idle and unknown positions stable; arbitrary rotations would imply movement.
+ for(const i of open()){
+  const same=[...remaining].find(s=>s.id===previous[i]?.id);
+  if(same)put(i,same);
+ }
+ for(const i of open())put(i,remaining.values().next().value);
+ return assigned;
+}
 export function liveView(snapshot,now){
  if(!snapshot)return {slots:empty(),backlog:null,orchestrator:null,ticketFiles:null,time:'No snapshot received',stale:true,retained:false,gate:{state:'unknown',label:'No verification observed.'}};
  const delta=Math.max(0,now-Date.parse(snapshot.observedAt));
@@ -67,10 +99,10 @@ export function stationAssignments(slots,previous=[]){
  const overflow=slots.filter(s=>s.state==='active'&&s.role==='implementer'&&!reservations.has(s.id));
  const free=slots.filter(s=>s.state==='free'||(s.role==='git'&&s.state!=='unknown'));
  const lounge=[...waiting,...overflow,...free];
- const compact=lounge.length===7||(lounge.length===6&&!free.length);
+ const compact=lounge.length===6&&!free.length;
  const seating=compact?'compact':waiting.length||overflow.length?'shared':undefined;
- const loungeRoles=new Map(lounge.map((s,i)=>[s.id,{role:i===6?(free.length?'climb':'wait7'):i===5&&!compact?'climb':seats[i],kind:s.role==='git'?'free':s.state,seating}]));
- const standing=['wait1','wait2','wait3','wait4','wait5','wait6','wait7'];
+ const loungeRoles=new Map(lounge.map((s,i)=>[s.id,{role:i===5&&!compact?'climb':seats[i],kind:s.role==='git'?'free':s.state,seating}]));
+ const standing=['wait1','wait2','wait3','wait4','wait5','wait6'];
  const diagnostics=slots.filter(isDiagnosing);
  return slots.map(s=>{
   if(s.state==='unknown')return {role:'rest',kind:'unknown'};
@@ -90,36 +122,37 @@ export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
  const el=id=>document.getElementById(id);
  const out=el('live-source'),roster=el('live-roster'),gate=el('live-gate'),
   writeWarning=el('live-write-warning'),modelNote=el('live-model-note');
- let snapshot=null,pollId=null,stopFeed=null,refreshId=null,shown=false,clock=null,rosterClock=null,err=false,missingFeed=false;
+ let snapshot=null,pollId=null,stopFeed=null,refreshId=null,shown=false,clock=null,rosterClock=null,err=false,missingFeed=false,characters=[];
  function draw(){
   if(!shown)return;
   const view=liveView(snapshot,Date.now());
+  characters=allocateVisualSlots(view.slots,characters);
   const stateHint=!view.retained?(err?'Feed unavailable. No status assumed.':'Waiting for the first snapshot.'):(view.expired?'Data too old · states unknown.':view.stale?'Last known state, possibly outdated.':err?'Last known state; refresh unavailable.':'Last observed state.');
   const msg=[view.time,stateHint].join(' · ');
   if(out.textContent!==msg)out.textContent=msg;
   // Ticket changes and expiry do not redraw or reassign the Crux.
   const freshness={stale:view.stale||err||missingFeed,expired:view.expired};
-  const readOnlyNames=view.slots.filter(s=>isReadOnlySlot(s,freshness)).map(s=>cruxCharacters[s.id-1].name);
+  const readOnlyNames=characters.flatMap((s,i)=>isReadOnlySlot(s,freshness)?[cruxCharacters[i].name]:[]);
   const warning=readOnlyNames.length?'Read-only · '+readOnlyNames.join(', ')+' · write access unavailable':'';
   writeWarning.hidden=!warning;
   if(writeWarning.textContent!==warning)writeWarning.textContent=warning;
-  modelNote.hidden=!view.slots.some(s=>activeSlotModel(s,freshness)?.requested);
+  modelNote.hidden=!characters.some(s=>activeSlotModel(s,freshness)?.requested);
   onBacklog(cabinetState(view.backlog,freshness),view.ticketFiles);
   onOrchestrator(orchestratorState(view.orchestrator,freshness));
   gate.textContent=freshness.stale?'Last check unverified.':GATES[view.gate.state]+' · '+publicLabel(view.gate.label);
   if(!freshness.stale)appendPR(gate,view.gate.pr);
   const key=JSON.stringify(view.slots)+JSON.stringify(view.gate);
   const viewKey=key+String(freshness.stale);
-  if(rosterClock===viewKey){onDossiers(view.slots,view.gate,view.ticketFiles,freshness,view.orchestrator);return;}
+  if(rosterClock===viewKey){onDossiers(characters,view.gate,view.ticketFiles,freshness,view.orchestrator,view.slots);return;}
   rosterClock=viewKey;
   roster.replaceChildren();
-  for(const s of view.slots){
-   const actorIndex=s.id-1,{name,accessory,color}=cruxCharacters[actorIndex];
+  for(const [actorIndex,s] of characters.entries()){
+   const {id:characterId,name,accessory,color}=cruxCharacters[actorIndex];
    const automatic=s.role==='git';
    const idleCrux=automatic&&s.state!=='unknown';
    const readOnly=isReadOnlySlot(s,freshness);
    const plannerStale=freshness.stale&&s.role==='planner'&&s.state==='active';
-   const li=document.createElement('li');li.dataset.state=idleCrux?'free':plannerStale?'unknown':s.state;li.dataset.cruxId=s.id;
+   const li=document.createElement('li');li.dataset.state=idleCrux?'free':plannerStale?'unknown':s.state;li.dataset.cruxId=characterId;li.dataset.sourceSlotId=s.id;
    if(readOnly)li.dataset.writeAccess='read-only';
    const portrait=document.createElement('img');portrait.className='live-crux-portrait';portrait.alt='';
    portrait.width=128;portrait.height=140;portrait.src='./actors/'+cruxFrame(actorIndex,'stand')+'.png';
@@ -148,8 +181,8 @@ export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
    }
    detail.append(caption,role,task);li.append(portrait,detail);roster.append(li);
   }
-  if(clock!==key){clock=key;onChange(view.slots);}
-  onDossiers(view.slots,view.gate,view.ticketFiles,freshness,view.orchestrator);
+  if(clock!==key){clock=key;onChange(characters);}
+  onDossiers(characters,view.gate,view.ticketFiles,freshness,view.orchestrator,view.slots);
  }
  function accept(state){
   if(state===null){err=false;missingFeed=true;return;}

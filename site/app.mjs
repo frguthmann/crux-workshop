@@ -260,12 +260,10 @@ function showLive(slots){
  liveSlots=slots;
  const assigned=stationAssignments(slots,liveAssignments),now=performance.now();
  liveAssignments=assigned;
- for(let i=0;i<sprites.length;i++){
+ for(let i=0;i<6;i++){
   const a=sprites[i],next=assigned[i];
-  a.el.hidden=!next;
-  if(!next){a.role='rest';a.point=null;a.walk=null;a.liveKind='unknown';continue;}
   // Why: A reservation keeps the same deck anchor and aisle endpoint when work pauses.
-  const visual=next.seating==='compact'&&isCouch(next.role)?compactCouchSpot(next.role):roleCoords(next.role);
+  const visual=next.seating==='compact'?compactCouchSpot(next.role):roleCoords(next.role);
   const goal=workPoint(next.role,visual);
   const old=a.role,oldKind=a.liveKind,oldVisual=a.liveVisual;
   const changed=oldVisual?.[0]!==visual[0]||oldVisual?.[1]!==visual[1];
@@ -288,8 +286,7 @@ function playFrame(now){
  const courier=sampleHandoff(now);
  if(!liveMode&&heldGit){drawHandoff(heldGit.id,heldGit.point,Math.floor(now/420)%2,'copy','carry',heldGit.pr,heldGit.ink,heldGit.facing);}
  for(let i=0;i<sprites.length;i++){
-  const actor=sprites[i];if(actor.el.hidden)continue;
-  let motion=roleAtlas(actor.role,liveMode?visualKind(actor.role,actor.liveKind):undefined);
+  const actor=sprites[i];let motion=roleAtlas(actor.role,liveMode?visualKind(actor.role,actor.liveKind):undefined);
   if(i===courier?.id)motion=courier.motion;
   else if(actor.walk){
    const f=sampleMove(actor.walk,now);
@@ -377,10 +374,7 @@ function positionActors(p,snap,prior){
  const wasHeld=heldGit;heldGit=null;
  if(!info){handoff=null;putFolder(p.folder,folderKind(index),!!p.pr,p.merge===2);}
  for(let i=0;i<sprites.length;i++){
-  const actor=sprites[i],role=p.roles[i];
-  actor.el.hidden=!role;
-  if(!role){actor.role='rest';actor.point=null;actor.walk=null;continue;}
-  const visual=poses[role],goal=workPoint(role,visual);
+  const actor=sprites[i],role=p.roles[i],visual=poses[role],goal=workPoint(role,visual);
   if(i===info?.carrier){actor.walk=null;}
   else if(!actor.point||snap||reduce.matches){actor.point=goal;actor.walk=null;place(actor.el,...visual);}
   else if(role!==actor.role){actor.walk=buildMove(floorRoute(actor.point,goal),now+(role==='rules'&&info?.carrier===2?440:0));if(!actor.walk){actor.point=goal;place(actor.el,...visual);}}
@@ -454,18 +448,18 @@ const liveDossiers=createWorkstationDossiers($('live-dossiers'));
 const liveBenchWaits=createBenchWaits($('live-bench-waits'));
 const board=createLiveBoard({
  onChange:showLive,onBacklog:backlog.update,onOrchestrator:orchestrator.update,
- onDossiers:(slots,gate,files,freshness,orchestratorState)=>{
+ onDossiers:(slots,gate,files,freshness,orchestratorState,telemetrySlots)=>{
   diagnosticFresh=!freshness.stale&&!freshness.expired;
   plannerStale=!!freshness.stale;
   $('diagnostic-device').dataset.active=String(diagnosticFresh&&liveAssignments.some(a=>a.role==='diagnostic'&&a.kind==='active'));
   liveDossiers.update(workstationDossiers(slots,liveAssignments,gate,files,freshness).filter(d=>d.role!=='final'&&d.role!=='git'&&(d.role!=='diagnostic'||diagnosticFresh)));
-  updateAutomaticConsoles($('automatic-consoles'),automaticConsoleStates(slots,gate,freshness,orchestratorState));
+  updateAutomaticConsoles($('automatic-consoles'),automaticConsoleStates(telemetrySlots,gate,freshness,orchestratorState));
   const waits=workstationWaitStatuses(slots,liveAssignments,gate,freshness);
   liveTestingBenches=new Set(waits.filter(row=>row.kind==='testing').map(row=>row.role));
   liveModels=workstationModelBadges(slots,liveAssignments,freshness);
   liveBenchWaits.update(waits);
   for(const [i,s] of slots.entries()){
-   const card=$('live-roster').querySelector('[data-crux-id="'+s.id+'"]'), status=card?.querySelector('.live-crux-status');
+   const card=$('live-roster').querySelector('[data-crux-id="'+(i+1)+'"]'), status=card?.querySelector('.live-crux-status');
    if(!status||s.state!=='waiting'||card.dataset.writeAccess==='read-only')continue;
    const testing=visualKind(liveAssignments[i]?.role,s.state)==='active';
    card.dataset.state=testing?'active':'waiting';status.textContent=testing?'Testing':'Waiting';
