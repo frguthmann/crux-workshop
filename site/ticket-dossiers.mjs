@@ -28,7 +28,10 @@ export function ticketFileHref(files,id){
 const DOCKS={
  plan:[17.55,47.25,'Planning'],bench1:[25.2,47.55,'Workbench A'],bench2:[37.65,47.5,'Workbench B'],
  bench3:[49.3,47.45,'Workbench C'],spec:[67.55,48.15,'Spec review'],rules:[79.2,48.15,'Rules review'],
- final:[86.25,47.35,'Final check'],git:[91.0,76.8,'Git backup'],diagnostic:[86.25,47.35,'Diagnostic']
+ final:[86.25,47.35,'Final check'],git:[91.0,76.8,'Git backup'],diagnostic:[86.25,47.35,'Diagnostic'],
+ // In the hands of a Crux who stands beside a station.
+ 'beside-bench1':[23.5,57.3,'Beside the workbenches'],'beside-bench2':[34.7,57.3,'Beside the workbenches'],'beside-bench3':[45.7,57.3,'Beside the workbenches'],
+ 'beside-spec':[60.0,57.3,'Second spec review'],'beside-rules':[73.1,57.3,'Second rules review']
 };
 export function workstationDossiers(slots,assignments,gate,files,freshness){
  const placed=new Map();

@@ -63,7 +63,7 @@ assert.match(folderSvg('rack',true,false),/upright/);
 assert.match(handoffSvg({actor:5,phase:'copy',stamp:true}),/copy-0/);
 assert.match(handoffSvg({actor:4,phase:'place',frame:5,facing:-1}),/place-5/);
 console.log('Raccord de placement identique, transport par Menthe puis classement après la sauvegarde.');
-const {inCounter,floorRoute,workPoint,dockAisle,waitingSpot,compactCouchSpot}=await import('../site/floor-v8.mjs');
+const {inCounter,floorRoute,workPoint,dockAisle,waitingSpot,besideSpot,compactCouchSpot}=await import('../site/floor-v8.mjs');
 const floorPoints=[...Object.entries(poses).map(([role,pt])=>workPoint(role,pt)),...phases.map(p=>dockAisle(dockFoot(p.folder)))];
 let routeCount=0;
 for(const a of floorPoints)for(const b of floorPoints){
@@ -192,7 +192,9 @@ const reserved=stationAssignments(allReserved);
 assert.deepEqual(reserved.map(s=>s.role),['bench1','bench2','bench3','rest','rest2','rest3']);
 assert.equal(new Set(reserved.map(s=>s.role)).size,6);
 assert.ok(reserved.every(s=>s.kind==='waiting'));
-assert.deepEqual(stationAssignments(allReserved.map(s=>({...s,state:'active'}))).map(s=>s.role),reserved.map(s=>s.role));
+const crowded=stationAssignments(allReserved.map(s=>({...s,state:'active'})));
+assert.deepEqual(crowded.map(s=>s.role),['bench1','bench2','bench3','beside-bench1','beside-bench2','beside-bench3'],'who works is never on the sofa');
+assert.ok(crowded.every(s=>s.kind==='active'));
 const allWaiting=allReserved.map(s=>({...s,ticket:null}));
 assert.deepEqual(stationAssignments(allWaiting).map(s=>s.role),['rest','rest2','rest3','rest4','rest5','rest6']);
 assert.ok(stationAssignments(allWaiting).every(s=>s.seating==='compact'));
@@ -270,6 +272,33 @@ assert.equal(nextPool[4].pr,600);
 assert.equal(nextPool[0].ticket,'T-0401');
 assert.deepEqual(allocateVisualSlots(changedRoles,nextPool),nextPool);
 
+// Agents with places: each one is the Crux of its place, and two that share a slot of the feed are both there.
+const crewFeed=[
+ {place:1,state:'active',role:'implementer',ticket:'T-0401'},
+ {place:2,state:'active',role:'spec',pr:601},
+ {place:4,state:'active',role:'spec',pr:602},
+ {place:5,state:'active',role:'rules',pr:601},
+ {place:6,state:'waiting',role:'rules',pr:602}
+].map(a=>({...a,label:'Example'}));
+const crewSlots=trialSlots.map(s=>[1,4,5].includes(s.id)?s:{...s,state:'free'});
+const crewLive=validateLive({...testLive,slots:crewSlots,agents:crewFeed}),crew=crewLive.agents;
+assert.deepEqual(crew.map(a=>a.id),[1,2,3,4,5,6]);
+assert.equal(crew[2].state,'free');assert.equal(crew[3].pr,602);
+const crewStations=stationAssignments(crew);
+assert.deepEqual(crewStations.map(a=>a.role),['bench1','spec','rest2','beside-spec','rules','rest']);
+assert.equal(liveView(crewLive,Date.parse(observedAt)+121*60_000).agents,null,'an old snapshot shows nobody at work');
+assert.equal(validateLive({...testLive,slots:trialSlots,agents:crewFeed.slice(0,2)}).agents,null,'agents from before the places are only in the slots');
+for(const wrong of [undefined,'x',[{...crewFeed[0],place:7}],[crewFeed[0],crewFeed[0]],[{...crewFeed[0],state:'free'}],[{...crewFeed[0],role:'git'}],[{...crewFeed[0],label:''}]]){
+ const live=validateLive({...testLive,slots:crewSlots.map(s=>({...s,state:'free'})),agents:wrong});
+ assert.ok(live);assert.equal(live.agents,null);
+}
+for(const role of ['beside-bench1','beside-bench2','beside-bench3','beside-spec','beside-rules'])
+ for(const other of ['plan','bench2','rules','rest','climb'])for(const walk of [floorRoute(besideSpot(role),workPoint(other,poses[other])),floorRoute(workPoint(other,poses[other]),besideSpot(role))])
+  for(let i=1;i<walk.length;i++){
+   const [x,y]=walk[i-1],[u,v]=walk[i];
+   for(let k=0;k<=100;k++)assert.ok(!inCounter([x+(u-x)*k/100,y+(v-y)*k/100]),role+' is reached without crossing a desk');
+  }
+
 const held=stationAssignments(visualSlots(trial.slots));
 assert.equal(stationAssignments(visualSlots(trial.slots).map(s=>s.id===7?{...s,state:'waiting'}:s),held)[5].role,'bench3');
 assert.equal(liveView(trial,Date.parse(observedAt)+121*60_000).slots.length,7);
@@ -320,6 +349,7 @@ assert.equal(liveView(withPilot,Date.parse(observedAt)+121*60_000).orchestrator,
 console.log('Écran Jarvis : catégories et horodatages bornés, pas de texte libre, aucun état supposé.');
 
 const {normalizeTicketFiles,ticketFileHref,workstationDossiers}=await import('../site/ticket-dossiers.mjs');
+assert.deepEqual(workstationDossiers(crew,crewStations,null,null,{}).map(d=>[d.role,d.number]),[['bench1',null],['spec',601],['beside-spec',602],['rules',601]]);
 const ref='a'.repeat(40);
 const repo='https://github.com/frguthmann/Agentic_WebGPU';
 const fileA='tasks/active/T-0193-skin-remap.md',fileB='tasks/backlog/T-00001940-jacobian.md';

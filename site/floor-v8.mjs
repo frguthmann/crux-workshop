@@ -5,6 +5,9 @@ export const WEST=5.45,EAST=95.15;
 // The standing cels fit between the lounge lamp and the garage, above the sofa back.
 const WAITING_SPOTS=[41.2,35.2,47.2,29.2,23.2,17.2].map(x=>[x,69.5]);
 export const waitingSpot=role=>role.startsWith('wait')?WAITING_SPOTS[Number(role.slice(4))-1]:undefined;
+// In front of the gaps between the desks, so that the screens and the files on the desks stay visible.
+const BESIDE_SPOTS={'beside-bench1':[21.9,58.6],'beside-bench2':[33.1,58.6],'beside-bench3':[44.1,58.6],'beside-spec':[58.4,58.6],'beside-rules':[71.5,58.6]};
+export const besideSpot=role=>BESIDE_SPOTS[role];
 export const isBench=role=>/^bench[123]$/.test(role);
 export const isCouch=role=>/^rest[2-6]?$/.test(role);
 const COMPACT_SEATS=[11.6,15.6,19.6,23.6,27.6,31.6].map(x=>[x,78.65]);
