@@ -3,7 +3,7 @@ import {buildTheatre} from './theatre.mjs';
 import {handoffSvg,folderSvg} from './handoff-art.mjs';
 import {stationV7Pose,stationV7Decor} from './station-v7.mjs';
 import {createArchive} from './archive-v7.mjs';
-import {floorRoute,dockAisle,workPoint,nearDesk,inCounter,waitingSpot,isBench,isCouch,compactCouchSpot} from './floor-v8.mjs';
+import {floorRoute,dockAisle,workPoint,nearDesk,inCounter,waitingSpot,besideSpot,isBench,isCouch,compactCouchSpot} from './floor-v8.mjs';
 import {createLiveBoard,stationAssignments} from './live-board.mjs';
 import {createBacklogCabinet} from './backlog-cabinet.mjs';
 import {createOrchestratorScreen} from './orchestrator-screen.mjs';
@@ -81,6 +81,7 @@ function roleAtlas(role,kind){
  if(role==='climb')return 'climb';
  if(role==='git')return 'git';
  if(waitingSpot(role))return 'waiting';
+ if(besideSpot(role))return role.startsWith('beside-bench')?'bench':'inspect';
  return 'rest';
 }
 let liveMode=true,liveStarted=false,liveSlots=[],liveAssignments=[],frameId=0,handoff=null,heldGit=null,sceneAction=false,phaseStart=0,stampStart=null;
@@ -228,7 +229,7 @@ function sampleHandoff(now){
  return {id:h.carrier,motion:'inspect',pose:'baked',baked:true};
 }
 function roleCoords(role){
- return poses[role]??waitingSpot(role);
+ return poses[role]??waitingSpot(role)??besideSpot(role);
 }
 function markLiveStation(roles){
  for(const [id,pin] of pins){

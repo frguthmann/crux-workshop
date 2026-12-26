@@ -16,23 +16,37 @@ const known=(o,v)=>Object.prototype.hasOwnProperty.call(o,v);
 const plain=(v,n)=>typeof v==='string'&&v.length<=n&&v.length>0;
 const unknown=id=>({id,state:'unknown',role:'other',label:'No verified state.'});
 const empty=(length=6)=>Array.from({length},(_,i)=>unknown(i+1));
+const POOL=6;
+const isLabeled=s=>known(CLS,s?.state)&&known(ROLES,s.role)&&plain(s.label,180);
+const working=s=>s&&s.role!=='git'&&(s.state==='active'||s.state==='waiting');
+// The feed lists the agents at work, each with a place of its own, while two of them can share a slot. Place 1 is the first
+// Crux, and Agent 1 of the Timeline. An agent from before the places is only in the slots: until it ends, they say more.
+function readAgents(list,slots){
+ if(!Array.isArray(list))return null;
+ const crew=Array.from({length:POOL},(_,i)=>({id:i+1,state:'free',role:'other',label:'Free'}));
+ const seen=new Set();
+ for(const a of list){
+  if(!Number.isInteger(a?.place)||a.place<1||a.place>POOL||seen.has(a.place)||!isLabeled(a)||!working(a))return null;
+  seen.add(a.place);crew[a.place-1]={id:a.place,state:a.state,role:a.role,label:a.label,ticket:ticket(a.ticket)?a.ticket:null,pr:pr(a.pr)?a.pr:null};
+ }
+ return slots.filter(working).length>seen.size?null:crew;
+}
 export function validateLive(data){
  if(data?.version!==1||typeof data.observedAt!=='string'||!Number.isFinite(Date.parse(data.observedAt))
  ||!Array.isArray(data.slots)||![6,7].includes(data.slots.length))return null;
  const slots=empty(data.slots.length);
  const seen=new Set();
  for(const s of data.slots){
-  if(!s||!Number.isInteger(s.id)||s.id<1||s.id>slots.length||seen.has(s.id)||!known(CLS,s.state)||!known(ROLES,s.role)||!plain(s.label,180))return null;
+  if(!s||!Number.isInteger(s.id)||s.id<1||s.id>slots.length||seen.has(s.id)||!isLabeled(s))return null;
   seen.add(s.id);slots[s.id-1]={id:s.id,state:s.state,role:s.role,label:s.label,ticket:ticket(s.ticket)?s.ticket:null,pr:pr(s.pr)?s.pr:null};
  }
  const g=data.gate;
  if(!known(GATES,g?.state)||!plain(g.label,180))return null;
- return {version:1,observedAt:data.observedAt,slots,gate:{state:g.state,label:g.label,pr:pr(g.pr)?g.pr:null},backlog:normalizeBacklog(data.backlog),orchestrator:normalizeOrchestrator(data.orchestrator),ticketFiles:normalizeTicketFiles(data.ticketFiles)};
+ return {version:1,observedAt:data.observedAt,slots,agents:readAgents(data.agents,slots),gate:{state:g.state,label:g.label,pr:pr(g.pr)?g.pr:null},backlog:normalizeBacklog(data.backlog),orchestrator:normalizeOrchestrator(data.orchestrator),ticketFiles:normalizeTicketFiles(data.ticketFiles)};
 }
 // The expanded feed has six agent slots and an independent Git operation.
 // Visual identities belong to the pool, not to telemetry role or slot numbers.
 export const visualSlots=slots=>slots.length===7?slots.filter(s=>s.id!==6):slots;
-const working=s=>s&&s.role!=='git'&&(s.state==='active'||s.state==='waiting');
 const sameWork=(a,b)=>working(a)&&working(b)&&a.role===b.role&&(
  a.ticket&&b.ticket?a.ticket===b.ticket:a.pr&&b.pr?a.pr===b.pr:
  a.id===b.id&&(!a.ticket||!b.ticket)&&(!a.pr||!b.pr));
@@ -62,11 +76,11 @@ export function allocateVisualSlots(slots,previous=[]){
  return assigned;
 }
 export function liveView(snapshot,now){
- if(!snapshot)return {slots:empty(),backlog:null,orchestrator:null,ticketFiles:null,time:'No snapshot received',stale:true,retained:false,gate:{state:'unknown',label:'No verification observed.'}};
+ if(!snapshot)return {slots:empty(),agents:null,backlog:null,orchestrator:null,ticketFiles:null,time:'No snapshot received',stale:true,retained:false,gate:{state:'unknown',label:'No verification observed.'}};
  const delta=Math.max(0,now-Date.parse(snapshot.observedAt));
  const stale=delta>STALE_MS, expired=delta>EXPIRE_MS;
  const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(snapshot.observedAt));
- return {slots:expired?empty(snapshot.slots.length):snapshot.slots,backlog:expired?null:snapshot.backlog,orchestrator:expired?null:snapshot.orchestrator,ticketFiles:expired?null:snapshot.ticketFiles,time:date,stale,expired,retained:true,gate:expired?{state:'unknown',label:'Last snapshot too old.'}:snapshot.gate};
+ return {slots:expired?empty(snapshot.slots.length):snapshot.slots,agents:expired?null:snapshot.agents,backlog:expired?null:snapshot.backlog,orchestrator:expired?null:snapshot.orchestrator,ticketFiles:expired?null:snapshot.ticketFiles,time:date,stale,expired,retained:true,gate:expired?{state:'unknown',label:'Last snapshot too old.'}:snapshot.gate};
 }
 // Only an explicit marker from the publisher confirms a running test process.
 // The general gate can also be busy with formatting, a merge, or another check.
@@ -81,6 +95,8 @@ export function testMonitorState(gate,freshness){
 const benches=['bench1','bench2','bench3'];
 const seats=['rest','rest2','rest3','rest4','rest5','rest6'];
 const roomRoles={planner:'plan',spec:'spec',rules:'rules'};
+// Who finds the station of their work taken stands beside it: at work, so never on the sofa.
+const besideRoles={implementer:['beside-bench1','beside-bench2','beside-bench3'],spec:['beside-spec'],rules:['beside-rules']};
 const keepsBench=s=>s.role==='implementer'&&(s.state==='active'||(s.state==='waiting'&&ticket(s.ticket)));
 const isDiagnosing=s=>s?.role==='other'&&s.state==='active'&&/^(?:Diagnostic en cours|Diagnosing|Diagnostic running)(?:$|\s*:\s+\S)/.test(publicLabel(splitSlotModel(s.label).label));
 export function stationAssignments(slots,previous=[]){
@@ -96,21 +112,22 @@ export function stationAssignments(slots,previous=[]){
   available.delete(bench);reservations.set(s.id,bench);
  }
  const waiting=slots.filter(s=>s.role!=='git'&&s.state==='waiting'&&!reservations.has(s.id));
- const overflow=slots.filter(s=>s.state==='active'&&s.role==='implementer'&&!reservations.has(s.id));
  const free=slots.filter(s=>s.state==='free'||(s.role==='git'&&s.state!=='unknown'));
- const lounge=[...waiting,...overflow,...free];
+ const lounge=[...waiting,...free];
  const compact=lounge.length===6&&!free.length;
- const seating=compact?'compact':waiting.length||overflow.length?'shared':undefined;
+ const seating=compact?'compact':waiting.length?'shared':undefined;
  const loungeRoles=new Map(lounge.map((s,i)=>[s.id,{role:i===5&&!compact?'climb':seats[i],kind:s.role==='git'?'free':s.state,seating}]));
  const standing=['wait1','wait2','wait3','wait4','wait5','wait6'];
  const diagnostics=slots.filter(isDiagnosing);
+ const taken=new Set();
+ const stationOf=s=>[roomRoles[s.role],...besideRoles[s.role]??[]].find(r=>r&&!taken.has(r)&&taken.add(r))??standing.shift();
  return slots.map(s=>{
   if(s.state==='unknown')return {role:'rest',kind:'unknown'};
   const bench=reservations.get(s.id);
   if(bench)return {role:bench,kind:s.state};
   if(loungeRoles.has(s.id))return loungeRoles.get(s.id);
   if(diagnostics.length===1&&diagnostics[0].id===s.id)return {role:'diagnostic',kind:'active'};
-  return {role:roomRoles[s.role]??standing.shift(),kind:'active'};
+  return {role:stationOf(s),kind:'active'};
  });
 }
 function appendPR(node,n){
@@ -126,7 +143,7 @@ export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
  function draw(){
   if(!shown)return;
   const view=liveView(snapshot,Date.now());
-  characters=allocateVisualSlots(view.slots,characters);
+  characters=view.agents??allocateVisualSlots(view.slots,characters);
   const stateHint=!view.retained?(err?'Feed unavailable. No status assumed.':'Waiting for the first snapshot.'):(view.expired?'Data too old · states unknown.':view.stale?'Last known state, possibly outdated.':err?'Last known state; refresh unavailable.':'Last observed state.');
   const msg=[view.time,stateHint].join(' · ');
   if(out.textContent!==msg)out.textContent=msg;
@@ -141,7 +158,7 @@ export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
   onOrchestrator(orchestratorState(view.orchestrator,freshness));
   gate.textContent=freshness.stale?'Last check unverified.':GATES[view.gate.state]+' · '+publicLabel(view.gate.label);
   if(!freshness.stale)appendPR(gate,view.gate.pr);
-  const key=JSON.stringify(view.slots)+JSON.stringify(view.gate);
+  const key=JSON.stringify([view.slots,view.agents])+JSON.stringify(view.gate);
   const viewKey=key+String(freshness.stale);
   if(rosterClock===viewKey){onDossiers(characters,view.gate,view.ticketFiles,freshness,view.orchestrator,view.slots);return;}
   rosterClock=viewKey;
@@ -160,10 +177,10 @@ export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
    const detail=document.createElement('div');detail.className='live-crux-detail';
    const caption=document.createElement('div');caption.className='live-crux-caption';
    const strong=document.createElement('strong');strong.textContent=name;
-   const costume=document.createElement('span');costume.className='live-crux-costume';costume.textContent=accessory;
+   const costume=document.createElement('span');costume.className='live-crux-costume';costume.textContent=accessory+(view.agents?' · Agent '+characterId:'');
    const status=document.createElement('span');status.className='live-crux-status';status.textContent=plannerStale?'Last snapshot':CLS[idleCrux?'free':s.state];
    if(readOnly){status.textContent='Read-only';status.title=readOnlyReason;}
-   const role=document.createElement('span');role.className='live-crux-role';role.textContent=automatic?'No station':isDiagnosing(s)?'Diagnostic':ROLES[s.role];
+   const role=document.createElement('span');role.className='live-crux-role';role.textContent=automatic||(view.agents&&s.state==='free')?'No station':isDiagnosing(s)?'Diagnostic':ROLES[s.role];
    const task=document.createElement('p');task.textContent=automatic?(idleCrux?'Crux available.':'No recent state verified.'):(s.ticket?s.ticket+' · ':'')+
     (readOnly?readOnlyReason:isReadOnlySlot(s,{})?'Last write access unverified.':publicLabel(splitSlotModel(s.label).label));
    if(!automatic)appendPR(task,s.pr);
