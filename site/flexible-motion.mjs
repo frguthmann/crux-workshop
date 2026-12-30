@@ -2,17 +2,17 @@
 import {replay} from './flexible-demo-model.mjs';
 import {HANDOFF_ART as art} from './handoff-art.mjs';
 
-export const scale=1.08;
+export const scale=1.2;
 export const rows=[[4,2,5],[1,3,6]];
 const row=p=>rows[0].includes(p)?0:1;
-export const center=p=>p==='gate'?730:212+400*rows[row(p)].indexOf(p);
+export const center=p=>p==='gate'?752:212+400*rows[row(p)].indexOf(p);
 export const edge=p=>p==='gate'?1250:458+396*row(p);
 // Clear the highest point of the task lamps and tool signs.
-export const aisle=p=>edge(p)-(p==='gate'?115:128);
-export const home=p=>({x:center(p)-80,y:edge(p)+38});
+export const aisle=p=>edge(p)-(p==='gate'?115:153);
+export const home=p=>({x:center(p)-82,y:edge(p)+43});
 export const dock=(p,copy)=>({
-  x:center(p)+(p==='gate'?0:71),
-  y:edge(p)+19-(p===2?copy*14:0)
+  x:center(p)+(p==='gate'?0:67),
+  y:edge(p)+17-(p===2?copy*14:0)
 });
 function grip(p,copy,face){
   const d=dock(p,copy);
@@ -42,13 +42,18 @@ function route(event){
     }
   };
 }
+// The bookcase extends to x=553. Turn above it when entering from the west.
+function approach(x,y){
+  if(x===412&&y===aisle('gate'))return [{x,y:1027},{x:610,y:1027},{x:610,y}];
+  return [{x,y}];
+}
 function deliver(stage,{from,to},copy){
   const face=Math.sign(center(to)-center(from));
   const start=grip(from,copy,face),finish=grip(to,copy,face);
   const {walk,hold}=route({stage,from,to,copy,face});
   // Cross rows only through the clear space between the two columns.
   const cross=to==='gate'?(from===1?412:812):(center(from)+center(to))/2;
-  const bridge=to!=='gate'&&row(from)===row(to)?[]:[{x:cross,y:aisle(from)},{x:cross,y:aisle(to)}];
+  const bridge=to!=='gate'&&row(from)===row(to)?[]:[{x:cross,y:aisle(from)},...approach(cross,aisle(to))];
   walk(start);
   hold('lift');
   walk({...start,y:aisle(from)},true);
@@ -80,9 +85,10 @@ function lounge(stage,from,origin=home(from),temporary=false){
   const path=[origin];
   if(origin.y===home(from).y)path.push({x:origin.x,y:aisle(from)});
   if(origin.y!==aisle('gate')){
-    path.push({x:gap,y:path.at(-1).y},{x:gap,y:aisle('gate')});
+    path.push({x:gap,y:path.at(-1).y},...approach(gap,aisle('gate')));
   }
-  path.push({x:610,y:aisle('gate')},{x:610,y:1354},seat(index));
+  if(path.at(-1).x!==610)path.push({x:610,y:aisle('gate')});
+  path.push({x:610,y:1354},seat(index));
   for(const p of path.slice(1))walk(p);
   hold('sit',.9);
   if(!temporary){seated.push(from);return}
@@ -117,5 +123,5 @@ export function sample(time){
 }
 export function intake(t){
   // Powered rollers take the folder from the dock through the steel opening.
-  return center('gate')+291*t*t*(3-2*t);
+  return center('gate')+269*t*t*(3-2*t);
 }

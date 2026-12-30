@@ -33,7 +33,17 @@ Use http://127.0.0.1:8111/flexible-demo.html or open the HTML export.
 The browser check exports its own copy and writes viewport, model, cabinet,
 lounge, handoff and gate captures to the specified directory.
 
-## Verified after 5e68050
+## Art checkpoint after 95dc980
+
+Larger workers use separate working, walking and seated scales. New lamp
+light, window reflections, a reading shelf, a steel press and articulated
+drives share the original painting. The west aisle now turns above the shelf.
+All eight replay checks passed, including shelf and press clearances.
+Inspected delivery and gate frames with Chromium. The intermediate browser
+captures in /workspace/scratch/dress predate the final west turn. Re-run
+browser QA after the controls and desktop roster pass.
+
+## Earlier verification at 95dc980
 
 Seven demo checks and the workshop regression suite passed. Motion tests
 sample at 60 Hz. Browser checks passed at 320×640, 360×740, 384×690,

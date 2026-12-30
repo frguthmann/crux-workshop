@@ -11,7 +11,7 @@ header span{border:1px solid #80613d;padding:5px 9px;border-radius:6px;backgroun
 canvas{display:block;width:100%;height:auto}
 #world{position:relative;width:100%}
 #view.tracking #world{width:160%}
-#shelf{position:absolute;left:19.5%;width:21.5%;height:11%;top:3%;background:transparent;border:none}
+#shelf{position:absolute;left:19.5%;width:21.5%;height:11%;top:2.5%;background:transparent;border:none}
 #shelf:hover,#shelf:focus-visible{outline:2px solid var(--gold)}
 aside{min-width:0;display:grid;gap:12px}
 .message,.transport{display:flex;align-items:center;flex-wrap:wrap}
@@ -84,7 +84,7 @@ li b{color:var(--gold);font-family:monospace}
 }
 .legend{font-size:14px;color:#c7c8e0}
 #free{color:var(--mint);font-size:14px}
-.inspect{position:absolute;background:transparent;border:none;height:15%;width:23.53%}
+.inspect{position:absolute;background:transparent;border:none;height:18%;width:24.7%}
 .inspect:hover,.inspect:focus-visible{outline:2px solid #ffdb8d9c;background:#ffd97f08}
 #portrait{float:left;object-fit:contain;background:radial-gradient(ellipse,#50557d,transparent 71%);margin:0 12px 0 -7px}
 #assignment h3{margin:0 0 16px}

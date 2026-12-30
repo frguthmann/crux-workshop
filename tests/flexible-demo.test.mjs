@@ -113,3 +113,13 @@ test('free agents walk to distinct cushions and never idle at their desks',()=>{
  }
  assert.deepEqual(scenes.at(-1).seated,[5,3,6,2]);
 });
+
+test('the lounge shelf and gate approach stay clear of all routes',()=>{
+  for(let t=0;t<duration;t+=1/60){
+    const s=sample(t);
+    if(!s.from)continue;
+    if(s.y>1040&&s.y<=1310)assert.ok(s.x>=610,'bookcase clearance at '+t);
+    if(s.y>=1030)assert.ok(s.x+60<879,'press clearance at '+t);
+    if(s.kind==='lower'&&s.to==='gate')assert.ok(s.x>690&&s.x<820);
+  }
+});
