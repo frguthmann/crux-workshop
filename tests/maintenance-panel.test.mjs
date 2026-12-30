@@ -13,6 +13,10 @@ const maintenance={version:1,phase:'production',
  metrics:{firstPassRate:0,firstPassSample:2,meanMaintenanceMs:840000,fullGates:0,targetedGates:null,
  measuredSavingsMs:0,estimatedSavingsMs:null,mergedToday:0,mergedDate:'2026-12-30',falsePositives:0,missedDefects:null}};
 assert.deepEqual(normalizeMaintenance(maintenance),maintenance);
+const cost=normalizeMaintenance({...maintenance,metrics:{...maintenance.metrics,measuredSavingsMs:-61000,estimatedSavingsMs:-1000}});
+assert.equal(cost.metrics.measuredSavingsMs,-61000);
+assert.equal(cost.metrics.estimatedSavingsMs,-1000);
+assert.equal(normalizeMaintenance({...maintenance,metrics:{measuredSavingsMs:-.5}}).metrics.measuredSavingsMs,null);
 assert.equal(normalizeMaintenance(undefined),null);
 assert.equal(normalizeMaintenance({...maintenance,version:0}),null);
 for(const phase of ['production','drain','qualification','diagnostic','correction','requalification','blocked'])
@@ -52,6 +56,7 @@ assert.equal(validateLive(live).maintenance,null);
 assert.equal(validateLive({...live,maintenance:'invalid'}).maintenance,null,'invalid optional panel must not reject rest of Workshop');
 let validated=validateLive({...live,maintenance});
 assert.deepEqual(validated.maintenance,maintenance);
+assert.equal(validateLive({...live,maintenance:cost}).maintenance.metrics.measuredSavingsMs,-61000);
 assert.deepEqual(liveView(validated,Date.parse(at)+40*60000).maintenance,maintenance);
 assert.equal(liveView(validated,Date.parse(at)+120*60000+1).maintenance,null);
 
@@ -80,6 +85,11 @@ try{
  assert.equal(values('metrics').get('First-pass success rate').textContent,'0% (2 recorded)');
  assert.equal(values('metrics').get('Full gates (recorded)').textContent,'0');
  assert.equal(values('metrics').get('Targeted gates (recorded)').textContent,'Unavailable');
+ assert.equal(values('metrics').get('Machine savings · measured').textContent,'0s');
+ assert.equal(values('metrics').get('Machine savings · estimated').textContent,'Unavailable');
+ panel.update(maintenanceState(cost));
+ assert.equal(values('metrics').get('Machine savings · measured').textContent,'Additional 1m 1s');
+ assert.equal(values('metrics').get('Machine savings · estimated').textContent,'Additional 1s');
  assert.equal(values('metrics').get('PRs merged (2026-12-30)').textContent,'0');
  const report=values('latest').get('Detailed report').children[0];
  assert.equal(report.href,'https://github.com/frguthmann/Agentic_WebGPU/issues/1052');
