@@ -7,7 +7,8 @@ export const rows=[[4,2,5],[1,3,6]];
 const row=p=>rows[0].includes(p)?0:1;
 export const center=p=>p==='gate'?730:212+400*rows[row(p)].indexOf(p);
 export const edge=p=>p==='gate'?1250:458+396*row(p);
-export const aisle=p=>edge(p)-115;
+// Clear the highest point of the task lamps and tool signs.
+export const aisle=p=>edge(p)-(p==='gate'?115:128);
 export const home=p=>({x:center(p)-80,y:edge(p)+38});
 export const dock=(p,copy)=>({
   x:center(p)+(p==='gate'?0:71),
@@ -88,7 +89,10 @@ function lounge(stage,from,origin=home(from),temporary=false){
   hold('rest',6);
   hold('rise',.9);
   // Mark the reverse leg for the activity log.
-  for(const p of path.reverse().slice(1)){walk(p);scenes.at(-1).returning=true}
+  for(const p of path.reverse().slice(1)){
+    walk(p);
+    scenes.at(-1).returning=true;
+  }
 }
 replay.forEach((stage,i)=>{
   for(const a of stage.agents){

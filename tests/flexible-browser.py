@@ -7,7 +7,7 @@ import subprocess, json, sys, shutil
 from pathlib import Path
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
-html = out / 'Crux-Workshop-Room.html'
+html = out / 'Crux-Workshop-Atelier.html'
 subprocess.run(['node', 'tools/export-flexible-demo.mjs', str(html)], check=True)
 timeline = """
 import {scenes,sample,duration} from './site/flexible-motion.mjs';
@@ -87,10 +87,10 @@ with sync_playwright() as pw:
             p.evaluate("""s=>{
               const c=document.createElement('canvas'),g=c.getContext('2d');
               const main=document.querySelector('canvas'),seek=document.querySelector('#seek');
-              c.width=1500;c.height=388;
+              c.width=1500;c.height=425;
               [0,.55,.92].forEach((fraction,i)=>{
                 seek.value=s.start+(s.end-s.start)*fraction;seek.oninput();
-                g.drawImage(main,641,1018,500,388,i*500,0,500,388);
+                g.drawImage(main,641,981,500,425,i*500,0,500,425);
               });
               c.id='proof';c.style.width='1080px';document.body.append(c);
             }""",feed)
@@ -106,6 +106,15 @@ with sync_playwright() as pw:
             assert p.locator('nav button').nth(n).get_attribute('aria-current') == 'true'
         seek(data['duration'])
         assert 'Replay' in p.inner_text('#play')
+        assert p.inner_text('#free') == '4 free'
+        assert p.locator('.inspect').count()==6
+        if w in (1360,390,844):
+            p.evaluate('scrollTo(0,0)')
+            p.screenshot(path=out / f'lounge-{w}.png')
+        p.locator('.inspect').nth(1).click()
+        assert p.inner_text('#engine') == 'No model assigned'
+        p.click('#assignment button')
+        p.wait_for_selector('#assignment',state='hidden')
         p.click('#play')
         p.wait_for_timeout(230)
         p.click('#play')
@@ -128,11 +137,19 @@ with sync_playwright() as pw:
         p.click('#prev')
         assert p.input_value('#seek') == '0'
         p.select_option('#speed', '2')
-        seek(6.7 if w != 1360 else 0)
+        seek(0)
+        for i,model in enumerate(['S6.2','A6.2','S6.2','A6.2','S6.2','A6.2']):
+            p.locator('.inspect').nth(i).click()
+            assert p.inner_text('#engine') == 'Requested model · '+model
+            if w==390 and i==1:
+                p.screenshot(path=out/'model.png')
+            p.click('#assignment button')
+        assert not p.evaluate(r"/\b[AB][123]\b/.test(document.body.innerText)")
+        seek(0)
         p.evaluate('scrollTo(0,0)')
         p.screenshot(path=out / f'viewport-{w}.png')
         print(w, 'errors', errors, 'extra requests', blocked, 'player', p.locator('#view').bounding_box())
-        assert not errors and (not blocked)
+        assert not errors and not blocked
         for kind in ['sit','feed']:
             p.click('#'+kind)
             assert p.inner_text('#play') == 'Pause'

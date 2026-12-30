@@ -142,7 +142,7 @@ function furnish(){
       [344,495,500,493,497,506,492,510,492,542,473,542,473,532,370,532,370,542,351,542,351,510,344,504]);
     piece(c,[352,382,149,73],[-20,-95,162,100],
       [352,454,352,392,362,382,491,382,501,394,501,455]);
-    if([4,3,6].includes(i))lamp(c,-126,1,1.03);
+    if([4,3,6].includes(i))lamp(c,-126,1,.88);
     if([2,1].includes(i)){
       piece(c,[413,365,61,44],[26,-57,80,54]);
 
@@ -265,6 +265,8 @@ function machine(s,time){
     for(const y of [702,732,760])box(ctx,x-4,y,34,10,2,'#787eab',rim);
   }
   box(ctx,1250,627,196,122,14,steel,rim,5);
+  box(ctx,1261,630,172,4,2,'#bac9f4');
+  for(const x of [1252,1436])for(const y of [640,730])box(ctx,x,y,8,8,4,'#a2b3dc',rim);
   box(ctx,1260,638,176,99,8,'#101830','#9aaada',3);
   label('FINAL GATE',1348,667,28,ice);
   label(state,1348,700,31,color);
@@ -307,8 +309,11 @@ function machine(s,time){
     ctx.restore();
   }
   if(busy||feeding){
-    ctx.fillStyle='rgba(255,194,90,'+(.12+.08*Math.sin(time*7))+')';
-    ctx.beginPath();ctx.arc(1321,855,42,0,Math.PI*2);ctx.fill();
+    glow(ctx,1321,855,64,'#ffd86955');
+    box(ctx,1317,835,5,43,2,mint);
+    for(let i=0;i<5;i++){
+      if((Math.floor(time*6)+i)%5===0)box(ctx,1382,840+i*10,39,4,2,gold);
+    }
   }
 }
 function paper(x,y){
@@ -321,10 +326,10 @@ function scene(s,time,agents){
     const busy=a.role!=='Break';
     const color=busy?colors[a.role]??mint:'#afb8cd';
     const role=a.role==='Implementing'?'Building':a.role;
-    box(ctx,x-28,y-108,179,50,6,'#19263c','#10152e',5);
-    box(ctx,x-26,y-106,175,46,5,'#182539','#8494ba',2);
+    box(ctx,x-28,y-120,179,50,6,'#19263c','#10152e',5);
+    box(ctx,x-26,y-118,175,46,5,'#182539','#8494ba',2);
     ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillStyle=color;
-    ctx.fillText(busy?role:'Free',x+62,y-73,163);
+    ctx.fillText(busy?role:'Free',x+62,y-85,163);
     if(busy){
       label(a.ticket,x-58,y+96,35,'#f1f3fc');
       label(a.model+'*',x+67,y+96,34,gold);
@@ -333,7 +338,8 @@ function scene(s,time,agents){
       label('—',x+67,y+95,32,'#aa8055');
     }
     const hardware=a.role==='Implementing'||a.role==='Fixing';
-    if(!s.locations.includes(a.place)&&s.from!==a.place){
+    const receiving=replay[s.stage].moves.some(m=>m.to===a.place);
+    if(!receiving&&!s.locations.includes(a.place)&&s.from!==a.place){
       ctx.save();ctx.translate(x,y);
       if(hardware&&[4,5,3].includes(a.place)){
         piece(ctx,[565,435,96,53],[10,-20,94,53],
@@ -369,7 +375,7 @@ function scene(s,time,agents){
   label('3 tickets',402,134,29,'#ffe2a0');
   label('2 goals',402,178,29,mint);
   label('● JARVIS',854,100,30,mint);
-  label(count+' building',854,139,27,ice);
+  label(count+' / 5 writers',854,139,26,ice);
   label(s.stage===2?'SPEC FAILED':s.stage>=4?'BOTH PASSED':titles[s.stage].toUpperCase(),
     854,176,29,s.stage===2?'#ff8b86':gold);
 }
@@ -477,10 +483,11 @@ async function start(){
     button.className='inspect';
     button.setAttribute('aria-label','View '+names[place-1]+'’s assignment');
     button.style.left=(center(place)-144)/canvas.width*100+'%';
-    button.style.top=(edge(place)-110)/canvas.height*100+'%';
+    button.style.top=(edge(place)-122)/canvas.height*100+'%';
     button.onclick=()=>{
       resume=playing;setPlaying(false);
       const s=sample(time),a=assignments(s)[place-1];
+      $('portrait').src=assets[cel(place-1,a.role==='Break'?'sit-1':'stand')].src;
       $('person').textContent=names[place-1];
       $('task').textContent=a.role==='Break'?'Off duty':a.role+' · '+a.ticket;
       $('engine').textContent=a.model?'Requested model · '+a.model:'No model assigned';
