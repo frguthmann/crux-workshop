@@ -1,5 +1,5 @@
 // Coordinates are foot anchors in the workshop painting.
-import {replay,goals} from './flexible-demo-model.mjs';
+import {replay,goals,target} from './flexible-demo-model.mjs';
 import {HANDOFF_ART as art} from './handoff-art.mjs';
 
 export const scale=1.2;
@@ -12,7 +12,7 @@ export const aisle=p=>edge(p)-(p==='gate'?115:153);
 export const home=p=>({x:center(p)-82,y:edge(p)+43});
 export const dock=(p,copy)=>({
   x:center(p)+(p==='gate'?0:67),
-  y:edge(p)+17-(p===2?copy*14:0)
+  y:edge(p)+17-(p===2?copy*12:0)
 });
 function grip(p,copy,face){
   const d=dock(p,copy);
@@ -23,13 +23,29 @@ function grip(p,copy,face){
 export const scenes=[];
 let clock=0;
 const locations=[2,2],seated=[];
+// Each bench has one powered rack for its parallel implementation. Store
+// immutable records so seeking backwards restores the same visible papers.
+const jobs=Object.fromEntries(replay[0].agents.map(({place})=>{
+  const build=replay.map(stage=>stage.agents[place-1]).find(a=>a.role==='Implementing'&&a.ticket!==target);
+  return [place,{id:build.ticket,state:[2,6].includes(place)?'next':'active'}];
+}));
 export const outlet=Object.freeze({x:612,y:244});
 const custody=Object.fromEntries(Object.keys(goals).map(id=>[id,'ready']));
 export const waiting=s=>Object.keys(goals).filter(id=>['ready','tray'].includes(s.goals[id]));
 export const seat=index=>({x:181+index*105,y:1354});
 function cue(seconds,data){
-  scenes.push({...data,goals:{...custody},locations:[...locations],seated:[...seated],start:clock,end:clock+seconds});
+  scenes.push({...data,jobs:{...jobs},goals:{...custody},locations:[...locations],seated:[...seated],start:clock,end:clock+seconds});
   clock+=seconds;
+}
+function rack(stage,from,action){
+  const job=jobs[from];
+  const [expected,state]={
+    pause:['active','paused'],finish:['active','built'],
+    open:['next','active'],resume:['paused','active']
+  }[action];
+  if(job.state!==expected||locations.includes(from))throw Error('Occupied rack or bench at '+job.id);
+  route({stage,from,face:1,rack:action}).hold('rack',2.2);
+  jobs[from]={id:job.id,state};
 }
 function route(event){
   let foot=event.origin??home(event.from);
@@ -51,6 +67,9 @@ function approach(x,y){
   return [{x,y}];
 }
 function deliver(stage,{from,to},copy){
+  if(to!=='gate'&&jobs[to].state==='active'){
+    rack(stage,to,[2,4].includes(to)?'pause':'finish');
+  }
   const face=Math.sign(center(to)-center(from));
   const start=grip(from,copy,face),finish=grip(to,copy,face);
   const {walk,hold}=route({stage,from,to,copy,face});
@@ -143,6 +162,10 @@ function lounge(stage,from,origin=home(from),temporary=false){
   }
 }
 replay.forEach((stage,i)=>{
+  if(i===1)rack(i,6,'open');
+  if(i===3)rack(i,4,'resume');
+  if(i===4)rack(i,3,'finish');
+  if(i===5)rack(i,2,'finish');
   for(const a of stage.agents){
     if(a.role==='Planning'&&custody[a.ticket]==='ready'&&!stage.moves.some(m=>m.from===a.place)){
       collect(i,a);
@@ -152,7 +175,13 @@ replay.forEach((stage,i)=>{
     }
   }
   stage.moves.forEach((move,copy)=>deliver(i,move,copy));
-  if(i===1)lounge(i,3,home(3),true);
+  if(i===3)rack(i,2,'resume');
+  if(i===1){
+    rack(i,2,'open');
+    rack(i,3,'pause');
+    lounge(i,3,home(3),true);
+    rack(i,3,'resume');
+  }
   else{
     const finish=stage.agents.find(a=>a.role==='Planning'&&
       replay[i+1]&&replay[i+1].agents[a.place-1].ticket!==a.ticket);

@@ -94,6 +94,26 @@ with sync_playwright() as pw:
         assert p.inner_text('#remaining')=='Ready goals · 2'
         assert 'G-11' in p.inner_text('#goals') and 'Planning' in p.inner_text('#goals')
         p.click('#drawers button')
+        drop=next(q for q in data['checks'] if q['kind']=='lower' and q['to']==4)
+        peach=p.locator('#list button').nth(3)
+        seek((drop['start']+drop['end'])/2)
+        assert peach.locator('span').inner_text()=='Receiving'
+        assert peach.locator('em').inner_text()==''
+        assert peach.locator('small').inner_text()=='Paused · T-0174'
+        seek(drop['end']+3)
+        assert peach.locator('span').inner_text()=='Spec review'
+        assert peach.locator('em').inner_text()=='T-0165'
+        assert peach.locator('small').inner_text()=='Paused · T-0174'
+        p.locator('.inspect').nth(3).click()
+        assert '/T-0174-' in p.locator('#stored a').get_attribute('href')
+        assert '/T-0165-' in p.locator('#links a').first.get_attribute('href')
+        if w in (1360,390,844):
+            p.screenshot(path=out/f'links-{w}.png')
+        p.click('#assignment button')
+        resume=next(q for q in data['checks'] if q.get('rack')=='resume' and q['from']==4)
+        seek(resume['end']+.1)
+        assert peach.locator('em').inner_text()=='T-0174'
+        assert peach.locator('small').inner_text()==''
         handoff=next(s for s in data['checks'] if s['kind']=='lower' and s['from']==5)
         seek(handoff['end']+.1)
         assert p.inner_text('#status')=='Sand heads to the sofa'
@@ -150,8 +170,8 @@ with sync_playwright() as pw:
         for button in ['#shelf','#cabinet']:
             p.click(button)
             assert p.locator('#drawers').is_visible()
-            assert p.locator('#drawers li').count()==6
-            assert p.locator('#ready a').count()==3
+            assert p.locator('#drawers li').count()==8
+            assert p.locator('#ready a').count()==5
             for i in range(3):
                 assert '/T-016'+str(6+i)+'-' in p.locator('#ready a').nth(i).get_attribute('href')
             if w==390:

@@ -182,3 +182,43 @@ test('every planning job comes from the dispenser, travels in hand and lands bef
  }
  assert.deepEqual(scenes.at(-1).goals,{'G-11':'filed','G-12':'filed','G-13':'desk'});
 });
+test('a delivery never replaces a build, and the same paused work returns',()=>{
+ const resumed=[];
+ const checked=[];
+ for(const scene of scenes){
+  const s=sample((scene.start+scene.end)/2);
+  const agents=assignments(s);
+  for(const a of agents){
+   const job=s.jobs[a.place];
+   if(job.state==='active'){
+    assert.equal(a.ticket,job.id);
+    assert.ok(!s.locations.includes(a.place));
+    assert.ok(!Object.entries(s.goals).some(([goal,state])=>
+     state==='desk'&&replay[s.stage].agents[a.place-1].ticket===goal));
+   }
+   if(a.role==='Implementing')assert.ok(a.ticket===target?s.locations.includes(a.place):job.state==='active');
+  }
+  if(s.kind==='rack'){
+   const job=s.jobs[s.from],next=sample(s.end).jobs[s.from];
+   assert.deepEqual(next,{id:job.id,state:{pause:'paused',finish:'built',open:'active',resume:'active'}[s.rack]});
+   if(s.rack==='resume'){
+    assert.equal(job.state,'paused');
+    assert.equal(assignments(sample(s.end))[s.from-1].ticket,job.id);
+    resumed.push(job.id);
+   }
+  }
+  if(s.kind==='lower'&&s.to!=='gate'){
+   const job=s.jobs[s.to];
+   assert.ok(['paused','built'].includes(job.state));
+   if(!s.locations.includes(s.to)){
+    assert.equal(agents[s.to-1].role,'Receiving');
+    assert.equal(agents[s.to-1].ticket,null);
+   }
+   assert.equal(assignments(sample(s.end))[s.to-1].ticket,target);
+   assert.deepEqual(sample(s.end).jobs[s.to],job);
+   checked.push(job.id);
+  }
+ }
+ assert.deepEqual(checked,['T-0174','T-0175','T-0178','T-0178','T-0171','T-0176']);
+ assert.deepEqual(resumed,['T-0173','T-0174','T-0178']);
+});

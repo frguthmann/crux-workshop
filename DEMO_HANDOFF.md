@@ -9,7 +9,7 @@ writes. Keep it separate from the live entry.
 The full room opens at 2× playback. Follow is optional. Tap a workbench to
 pause and inspect its Crux, ticket, job and requested model. Closing the
 panel restores playback if it was running. The asterisk denotes a request.
-The demo cannot confirm which model ran. Open the ready cabinet for three
+The demo cannot confirm which model ran. Open the ready cabinet for five
 tickets and the status of three fictional goals.
 
 Goal pickup replays the opening trip. Mint collects G-11, Peach collects
@@ -22,8 +22,8 @@ the end. These goals have no external URL.
 
 Watch Sofa break for Mauve's round trip. Sand and Mint head to the sofa
 after delivery. Mauve and Cobalt also finish work later. Merge ends with
-four seated and two still working. Pending deliveries preserve the previous
-assignment until a copy arrives. Gate intake shows a physical reader taking
+four seated and two still working. Recipients clear their worktops before
+the courier sets out. Gate intake shows a physical reader taking
 each copy after the second review. The rejection occurs in spec review.
 
 ## Reproduce
@@ -33,7 +33,7 @@ Python Playwright and a chromium executable on PATH.
 
     node tests/flexible-demo.test.mjs
     node tests/workshop.test.mjs
-    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Goals.html
+    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Racks.html
     python tests/flexible-browser.py /tmp/workshop-qa
     python -m http.server 8111 --bind 127.0.0.1 --directory site
 
@@ -57,27 +57,34 @@ move the status off the top of a short desktop window.
 
 Each build now shows a numbered work order, and the crew panel includes
 the current ID. Tap a bench, crew member, carried copy, gate ticket or the
-console ID to inspect a ticket. The cabinet lists three direct links.
+console ID to inspect a ticket. The cabinet lists five direct links.
 Only the twelve files pinned in flexible-demo-model.mjs and T-0165's
 verified PR #306 have links. Never infer a PR number from a ticket ID.
 The public documents are real. Assignments, readiness and outcomes are
 fictional. The demo needs no network until the user opens a GitHub link.
 
-## Dispenser verification at 9829b96
+## Worktop and rack
 
-Ten demo tests and the workshop regression suite passed. The new custody
-check verifies three pickup and placement contacts, stock counts and desk
-arrival before planning. The 60 Hz check uses the exact endpoint while a
-worker is stationary between trips. Chromium passed all twelve viewport checks
-without page errors or additional requests. The offline run reached merge
-at 2× after a pause and two resizes. All three shortcuts retained a visible
-caption. The dispenser and moving goal both opened the correct details.
-Reviewed both grips and all three placements. The remaining device check
-is opening the downloaded copy on physical Android.
+Choose Review and watch the upper left bench. At 0:21 Peach starts raising
+T-0174 into the rack. By 0:24 the bench is clear. The spec copy of T-0165
+lands at 0:29. Tap Peach for separate links to the active and paused tickets.
+After review and planning G-12, Peach lowers T-0174 at the start of Recheck
+and resumes the same build at 1:57. Cobalt pauses T-0178 for the repair.
+Mauve puts away T-0173 before taking a break and resumes it on return.
+Completed builds remain visible as Built. Only T-0165 goes through the gate.
+T-0172 and T-0179 stay in the cabinet throughout the fictional replay.
 
-The Library copy matches the browser test export byte for byte. The task
-folder /workspace/scratch/GoalDesk/ contains Crux-Workshop-Goals.html,
-Crux-Goal-Sequence.png, Crux-Dispenser.png, Crux-Queue.png and
-Crux-Planning.png. Browser captures include goal-issue-390.png through
-goal-plan-390.png with desktop and landscape variants. See /tmp/testgoals
-and /tmp/goalfull for the local test logs.
+All work orders use one folder drawing, including both copies, the moving
+hand grip, rack, goal tray and gate belt. The large front plate identifies
+the assignment. The smaller physical folder moves. At a handoff, the
+courier can briefly obscure the rack while walking in front of it.
+
+## Verification in progress
+
+All eleven demo tests and the workshop regression suite pass. The new
+test follows each deposit, verifies an empty worktop before receipt and
+checks the same ticket resumes. Inspected both grips, the first receipt
+and the linked tickets on mobile. Recheck the offline export at twelve
+viewport sizes and run through merge. Capture files go under
+/workspace/scratch/Racks/ using the commands above. Physical Android
+still needs a device check.
