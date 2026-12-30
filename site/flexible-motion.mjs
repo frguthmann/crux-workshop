@@ -68,6 +68,9 @@ function deliver(stage,{from,to},copy){
     locations[copy]='inside';
   }
   if(replay[stage].agents[from-1].role==='Idle'){
+    // A reviewer leaves for the sofa as soon as the copy is down.
+    // The operator stays on duty until the gate takes the folder.
+    if(to!=='gate')scenes.at(-1).rest=true;
     lounge(stage,from,{...finish,y:aisle(to)});
     return;
   }

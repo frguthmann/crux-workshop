@@ -356,9 +356,10 @@ function couch(s,time){
 function machine(s,time){
   const feeding=s.kind==='feed',busy=s.stage===4&&s.kind==='work',done=s.stage===5;
   const queued=s.locations.filter(p=>p==='inside').length;
-  const state=done?'PASSED':busy?'TESTING':feeding?'INTAKE':
+  const landed=s.locations.includes('gate');
+  const state=done?'PASSED':busy?'TESTING':feeding?'INTAKE':landed?'ON BELT':
     queued===2?'LOADED':queued?'QUEUED':s.stage===2?'BLOCKED':'STANDBY';
-  const color=done?mint:s.stage===2?'#ff8b86':busy||feeding||queued?gold:ice;
+  const color=done?mint:s.stage===2?'#ff8b86':busy||feeding||landed||queued?gold:ice;
   // The press is fixed to the far end of the belt. The screen and motor
   // stay east of the unloading position, including the courier's tail.
   const steel='#646da0',rim='#141831';
@@ -388,7 +389,7 @@ function machine(s,time){
     shade(ctx,x+2,1254,10,26,'#adb8e6','#676796');
     box(ctx,x+3,1255,3,23,1,'#d7e5ff');
   }
-  if(s.locations.includes('gate'))paper(feeding?intake(s.t):center('gate'),1267);
+  if(landed)paper(feeding?intake(s.t):center('gate'),1267);
   ctx.restore();
   box(ctx,689,1293,277,49,6,'#101d32','#a6acd5',3);
   label(s.stage>=2||feeding?target:'EMPTY',826,1332,42,color);
@@ -520,6 +521,7 @@ function caption(s){
     return who+(s.kind==='rise'?' gets up':' takes a break');
   }
   if(s.kind==='feed')return (s.copy?'Rules':'Spec')+' entering the gate';
+  if(s.locations.includes('gate'))return (s.copy?'Rules':'Spec')+' copy on the belt';
   if(s.stage===4&&s.kind==='work')return 'Final tests running';
   if(!s.from)return ['Five builds in parallel','Two reviews','Cobalt fixes the missing case',
     'Spec and rules checked again','Both passed · Gate testing','Gate passed · Merge recorded'][s.stage];
@@ -540,11 +542,22 @@ const view=$('view');
 const buttons=titles.map((title,i)=>{
   const b=document.createElement('button');
   b.disabled=true;
-  b.textContent=(i+1)+'  '+title;
-  b.onclick=()=>jump(chapters[i]);
+  const number=document.createElement('span');
+  number.textContent=i+1;
+  b.append(number,title);
+  b.onclick=()=>{
+    jump(chapters[i]);
+    if(window.scrollY>0)window.scrollTo(0,0);
+  };
   document.querySelector('nav').append(b);
   return b;
 });
+function portrait(img,actor,pose){
+  const key=cel(actor,pose);
+  if(img.dataset.cel===key)return;
+  img.dataset.cel=key;
+  img.src=assets[key].src;
+}
 function render(){
   const s=sample(time),stage=replay[s.stage],agents=assignments(s);
   scene(s,time,agents);
@@ -561,23 +574,29 @@ function render(){
   const key=[s.stage,s.from,s.kind,s.copy,s.locations,s.returning].join('/');
   if(previous===key)return;
   previous=key;
-  buttons.forEach((b,i)=>b.setAttribute('aria-current',i===s.stage));
+  buttons.forEach((b,i)=>{
+    b.setAttribute('aria-current',i===s.stage);
+    b.classList.toggle('past',i<s.stage);
+  });
   $('prev').disabled=s.stage===0;
   $('next').disabled=s.stage===5;
   $('title').textContent=stage.title;
   $('note').textContent=stage.note;
   $('status').textContent=caption(s);
+  const lead=(s.from??2)-1;
+  portrait($('lead'),lead,s.kind==='rest'?'sit-1':'stand');
+  $('lead').hidden=!s.from&&s.stage>=4;
+  $('lead').style.setProperty('--tone',cruxCharacters[lead].color);
   $('free').textContent=agents.filter(a=>a.role==='Break').length+' free';
   $('verdict').textContent=verdict(s);
   $('verdict').dataset.stage=s.stage;
-  $('list').replaceChildren(...agents.map((a,i)=>{
-    const row=document.createElement('div'),name=document.createElement('strong');
-    name.style.color=cruxCharacters[i].color;
-    name.textContent=names[i];
-    row.append(name,document.createElement('br'),a.role+' · '+(a.ticket??'Available'),
-      a.model?' · '+a.model+'*':'');
-    return row;
-  }));
+  agents.forEach((a,i)=>{
+    const card=$('list').children[i];
+    const role=a.role==='Break'?'On break':a.role;
+    portrait(card.querySelector('img'),i,a.role==='Break'?'sit-1':'stand');
+    card.querySelector('span').textContent=role;
+    card.querySelector('b').textContent=a.model?a.model+'*':'';
+  });
 }
 function jump(t){
   time=duration-t<.001?duration:t;
@@ -626,6 +645,12 @@ async function start(){
       $('assignment').showModal();
     };
     $('world').append(button);
+    const card=document.createElement('button');
+    card.innerHTML='<img alt=""><strong></strong><b></b><span></span>';
+    card.querySelector('strong').textContent=names[place-1];
+    card.style.setProperty('--tone',cruxCharacters[place-1].color);
+    card.onclick=button.onclick;
+    $('list').append(card);
   }
   $('assignment').onclose=()=>{if(resume)setPlaying(true)};
   for(const id of ['shelf','cabinet'])$(id).onclick=()=>{
@@ -639,9 +664,8 @@ async function start(){
     const clip=scenes.find(s=>s.kind===kind);
     $(kind).onclick=()=>{
       setPlaying(false);
-
       jump(clip.start-(kind==='sit'?3:2));
-      view.scrollIntoView({block:'start'});
+      window.scrollTo(0,0);
       setPlaying(true);
     };
   }
@@ -650,7 +674,13 @@ async function start(){
   $('seek').max=duration;
   $('seek').oninput=()=>jump(Number($('seek').value));
   $('camera').onclick=()=>camera(!following);
-
+  document.addEventListener('keydown',event=>{
+    if(event.altKey||event.ctrlKey||event.metaKey||event.repeat||
+       document.querySelector('dialog[open]')||event.target.matches('button,input,select'))return;
+    if(event.code==='Space'){event.preventDefault();$('play').click();}
+    if(event.key==='ArrowRight')$('next').click();
+    if(event.key==='ArrowLeft')$('prev').click();
+  });
 
   window.onresize=()=>{
     render();

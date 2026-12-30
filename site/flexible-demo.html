@@ -9,13 +9,19 @@
 </head>
 <body>
 <main>
-<header><h1>Crux Workshop</h1><b id="free"></b><span>Fictional replay</span></header>
+<header>
+  <h1>Crux Workshop</h1><b id="free"></b><span>Fictional replay</span>
+</header>
 <div id="view" aria-label="Workshop floor">
   <div id="world"><canvas width="1224" height="1480" role="img" aria-label="The six benches, cabinet, sofa and final gate"></canvas>
   <button id="shelf" aria-label="Open the ready cabinet"></button></div>
 </div>
 <aside>
-  <div class="message" aria-live="polite"><b>T-0165</b><strong id="verdict"></strong><span id="status"></span></div>
+  <section class="console" aria-label="Playback">
+  <div class="message" aria-live="polite">
+    <img id="lead" width="56" height="58" alt="">
+    <div><b>T-0165</b> <strong id="verdict"></strong><span id="status"></span></div>
+  </div>
   <div class="transport">
     <button id="play" disabled>Loading</button>
     <button id="prev" aria-label="Previous chapter">‹</button>
@@ -25,16 +31,16 @@
     <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option></select>
     <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="false">Follow</button>
   </div>
-  <button id="cabinet"><b>Ready cabinet</b><span>3 tickets · 2 goals</span> ›</button>
-  <p class="legend">* Requested model · Tap a bench for details</p>
+  </section>
+  <p class="legend">Tap a bench for details <span>* Requested model</span></p>
   <nav aria-label="Jump to a chapter"></nav>
+  <button id="cabinet"><b>Ready cabinet</b><span>3 tickets · 2 goals</span> ›</button>
   <div class="clips"><button id="sit">Sofa break</button><button id="feed">Gate intake</button></div>
   <section class="story"><h2 id="title"></h2><p id="note"></p></section>
-  <details>
-    <summary>Team and requested models</summary>
+  <section class="team">
+    <h2>Workshop crew</h2>
     <div id="list"></div>
-    <p>* Requested model. All assignments and results are fictional.</p>
-  </details>
+  </section>
 </aside>
 </main>
 <dialog id="assignment" aria-labelledby="person">

@@ -25,7 +25,7 @@ console.log(JSON.stringify({duration,frames,checks}));
 data = json.loads(subprocess.check_output(['node','--input-type=module','-e',timeline]))
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=shutil.which('chromium'))
-    for w, h in [(1360, 1060), (390, 844), (384, 690), (768, 1024), (360, 740), (844, 390), (320, 640), (740, 360)]:
+    for w, h in [(1280, 720), (1360, 1060), (390, 844), (384, 690), (768, 1024), (360, 740), (844, 390), (320, 640), (740, 360), (412, 660), (568, 320), (540, 560)]:
         p = b.new_page(viewport={'width': w, 'height': h}, reduced_motion='reduce', is_mobile=w < 900, has_touch=w < 900)
         errors = []
         blocked = []
@@ -77,6 +77,10 @@ with sync_playwright() as pw:
           return problems;
         }''', data['checks'])
         assert not results, (w,results)
+        handoff=next(s for s in data['checks'] if s['kind']=='lower' and s['from']==5)
+        seek(handoff['end']+.1)
+        assert p.inner_text('#status')=='Sand heads to the sofa'
+        assert p.locator('#list button span').nth(4).inner_text()=='On break'
         for kind in ['rest','feed','sit','rise']:
             s = next(q for q in data['checks'] if q['kind']==kind)
             seek((s['start']+s['end'])/2)
@@ -144,6 +148,17 @@ with sync_playwright() as pw:
             if w==390 and i==1:
                 p.screenshot(path=out/'model.png')
             p.click('#assignment button')
+        assert p.locator('#list button').count()==6
+        p.locator('#list button').nth(3).click()
+        assert p.inner_text('#person')=='Peach'
+        assert p.inner_text('#engine')=='Requested model · A6.2'
+        p.click('#assignment button')
+        p.wait_for_selector('#assignment',state='hidden')
+        p.evaluate('document.activeElement.blur()')
+        p.keyboard.press('ArrowRight')
+        assert p.locator('nav button').nth(1).get_attribute('aria-current')=='true'
+        p.keyboard.press('ArrowLeft')
+        assert p.input_value('#seek')=='0'
         assert not p.evaluate(r"/\b[AB][123]\b/.test(document.body.innerText)")
         seek(0)
         p.evaluate('scrollTo(0,0)')
