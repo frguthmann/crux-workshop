@@ -91,7 +91,7 @@ function deliver(stage,{from,to},copy){
     hold('feed',3.2);
     locations[copy]='inside';
   }
-  if(!locations.includes(from)&&![4,1].includes(from)){
+  if(!locations.includes(from)&&!Object.entries(planners).some(([goal,p])=>p===from&&custody[goal]==='ready')){
     // A reviewer leaves for the sofa as soon as the copy is down.
     // The operator stays on duty until the gate takes the folder.
     if(to!=='gate')scenes.at(-1).rest=true;
@@ -101,16 +101,15 @@ function deliver(stage,{from,to},copy){
   for(const p of bridge.reverse())walk(p);
   walk({...home(from),y:aisle(from)});
   walk(home(from));
-
 }
 
 // Issued goals use their own custody record. No review copy is moved by
 // this trip. The pickup face is also the direction of the loaded walk.
-function collect(stage,planner){
-  const {place:from,ticket:goal}=planner;
+function collect(stage,goal){
+  const from=planners[goal];
+  if(!available(from)||locations.includes(from)||custody[goal]!=='ready')throw Error('Cannot issue '+goal);
   const face=Math.sign(center(from)-outlet.x);
-  const pickup={x:outlet.x-face*(art.dock[0]-art.feet[0])*scale,
-    y:outlet.y+(art.feet[1]-art.dock[1])*scale};
+  const pickup=reach(outlet,face);
   const drop=grip(from,0,face);
   const {walk,hold}=route({stage,from,face,goal});
   const gap=face>0?812:412;
@@ -145,7 +144,8 @@ function sofaPath(from,index,origin){
   const path=[origin];
   if(origin.y===home(from).y)path.push({x:origin.x,y:aisle(from)});
   if(origin.y!==aisle('gate')){
-    path.push({x:gap,y:path.at(-1).y},...approach(gap,aisle('gate')));
+    if(path.at(-1).x!==gap)path.push({x:gap,y:path.at(-1).y});
+    path.push(...approach(gap,aisle('gate')));
   }
   if(path.at(-1).x!==610)path.push({x:610,y:aisle('gate')});
   path.push({x:610,y:1354},seat(index));
@@ -165,13 +165,15 @@ function recall(stage,from,order){
   seated.pop();
   const {walk,hold}=route({stage,from,origin:seat(index),face:1,rest:true,index,returning:true,order});
   hold('rise',.9);
-  for(const p of sofaPath(from,index,home(from)).reverse().slice(1))walk(p);
+  const destination=order?{x:412,y:aisle(2)}:home(from);
+  for(const p of sofaPath(from,index,destination).reverse().slice(1))walk(p);
+  return destination;
 }
 // The printer, cabinet tray and both grips use the same physical sheet.
 // The transfer record is replaced at each boundary, never mutated in place.
 function dispatchPlan(stage,goal,order,to){
   const from=planners[goal];
-  collect(stage,{place:from,ticket:goal});
+  collect(stage,goal);
   cue(5,{stage,kind:'plan',file:goal});
   custody[goal]='filed';
   cue(2,{stage,kind:'print',printer:from,source:goal,order});
@@ -200,15 +202,10 @@ function dispatchPlan(stage,goal,order,to){
   sender.walk({...home(from),y:aisle(from)});
   sender.walk(home(from));
 
-  recall(stage,to,order);
+  const origin=recall(stage,to,order);
   if(!available(to)||ready.at(-1)!==order)throw Error('Cannot collect '+order);
   const pickup=reach(cabinet,1),finish=grip(to,0,1);
-  const recipient=route({stage,from:to,face:1,order,collecting:true});
-  recipient.walk({...home(to),y:aisle(to)});
-  if(row(to)){
-    recipient.walk({x:812,y:aisle(to)});
-    recipient.walk({x:812,y:aisle(2)});
-  }
+  const recipient=route({stage,from:to,origin,face:1,order,collecting:true});
   recipient.walk({...pickup,y:aisle(2)});
   recipient.walk(pickup);
   recipient.hold('pickup',1.2);
@@ -235,6 +232,7 @@ cue(6,{stage:0,kind:'work'});
 cue(2,{stage:0,kind:'duplicate'});
 jobs[2]={id:null,state:'empty'};
 locations.push(2,2);
+cue(2.5,{stage:1,kind:'queue'});
 rack(1,4);
 rack(1,5);
 replay[1].moves.forEach((move,copy)=>deliver(1,move,copy));
@@ -245,12 +243,13 @@ dispatchPlan(2,'G-12','T-0176',6);
 lounge(2,4);
 deliver(2,replay[2].moves[1],1);
 cue(6,{stage:2,kind:'work'});
+cue(2.5,{stage:3,kind:'queue'});
 rack(3,1);
 rack(3,6);
 replay[3].moves.forEach((move,copy)=>deliver(3,move,copy));
 cue(5,{stage:3,kind:'work'});
 deliver(4,replay[4].moves[0],0);
-collect(4,{place:1,ticket:'G-13'});
+collect(4,'G-13');
 deliver(4,replay[4].moves[1],1);
 cue(7,{stage:4,kind:'work',file:'G-13'});
 custody['G-13']='filed';

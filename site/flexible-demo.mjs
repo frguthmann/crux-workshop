@@ -1,6 +1,6 @@
 import {atlas,cel,art,files} from './flexible-assets.mjs';
-import {replay,target,names,assignments,ticketSource,readyTickets,goals} from './flexible-demo-model.mjs';
-import {scale,home,scenes,seat,center,dock,edge,intake,sample,duration,chapters,outlet,waiting} from './flexible-motion.mjs';
+import {replay,target,names,assignments,ticketSource,goals,planners} from './flexible-demo-model.mjs';
+import {scale,home,scenes,seat,center,dock,edge,intake,sample,duration,chapters,outlet,cabinet,waiting} from './flexible-motion.mjs';
 import {cruxCharacters} from './crux-characters.mjs';
 import {HANDOFF_ART} from './handoff-art.mjs';
 
@@ -325,7 +325,7 @@ function tools(x,action,tick){
 }
 function resident(a,time){
   const i=a.place-1,{x,y}=home(a.place);
-  if(!a.ticket||a.role==='Queued'){
+  if(!a.ticket||['Queued','Copying'].includes(a.role)){
     behindDesk(x,y,1,'stand',()=>sprite(i,'stand',x,y));
     return;
   }
@@ -355,21 +355,19 @@ function sheetInHand(s){
     [[44,31,-.12],[44,31,-.12],[52,32,-.10],[56,34,-.06],[58,38,-.03],[58,42,0]][s.frame];
   return {x:s.x+s.face*offset*scale,y:s.y-height*scale,tilt};
 }
-const rackNames={next:'Next',built:'Built'};
 function rackLabel(job){
-  return rackNames[job.state]+' · '+job.id;
+  return 'Built · '+job.id;
 }
 function buildRack(a,s,y){
   const job=s.jobs[a.place],moving=s.rack&&s.from===a.place;
   if(!job.id)return;
-  const up=moving&&s.rack==='finish';
-  const state=up?'built':job.state;
+  const state=moving?'built':job.state;
   const {x:cx,y:cy}=dock(a.place,0);
   const active=state==='active';
-  const tone=state==='built'?mint:state==='next'?ice:gold;
+  const tone=state==='built'?mint:gold;
   const p=moving?Math.min(1,Math.max(0,(s.t-.12)/.73)):1;
   const eased=p*p*(3-2*p);
-  const lift=active?0:moving&&!up?1-eased:eased;
+  const lift=active?0:eased;
   // A pair of guides and a lit carriage move the work order up the tool
   // board. The lower rail remains accessible to the visiting reviewer.
   // The cradle and guide rails stay bolted to the bench. Roll the
@@ -380,7 +378,7 @@ function buildRack(a,s,y){
     ctx.rect(cx-65,y-94,130,90*Math.min(1,2*lift));
     ctx.clip();
     box(ctx,cx-62,y-92,124,84,6,'#161d34','#91a3c8',3);
-    label(rackNames[state],cx,y-66,23,tone);
+    label('Built',cx,y-66,23,tone);
     ctx.restore();
   }
   for(const d of [-59,54]){
@@ -391,6 +389,33 @@ function buildRack(a,s,y){
   box(ctx,cx-58,py+13,116,11,3,'#434769','#161932',3);
   box(ctx,cx-52,py+19,104,4,2,tone);
   paper(cx,py,job.id,-.12*(1-lift));
+}
+
+function readyTray(s){
+  const {x,y}=cabinet;
+  const full=s.dispatch?.at==='cabinet';
+  pool(ctx,x,y+18,100,24,'#0f142da8');
+  for(const dx of [-60,44])box(ctx,x+dx,182,16,66,3,'#7782ad','#171933',3);
+  bevel(ctx,x-87,y-33,174,65);
+  box(ctx,x-64,y-18,128,40,5,'#2d3856','#12172d',3);
+  for(const dx of [-76,67]){
+    box(ctx,x+dx,y-14,8,27,3,full?mint:gold);
+    if(full)glow(ctx,x+dx,y,36,'#74f3c94a');
+  }
+  if(full&&s.kind!=='pickup')paper(x,y,s.dispatch.id);
+}
+function printer(place,s){
+  const d=dock(place,0),copy=s.kind==='duplicate';
+  const t=Math.min(1,s.t*1.22),ease=t*t*(3-2*t);
+  // A second pass feeds the rules sheet behind the original spec folder.
+  const slot=d.y-(copy?36:24);
+  box(ctx,d.x-60,slot-7,120,12,3,'#11172d','#8999bd',2);
+  box(ctx,d.x-50,slot-4,100,3,1,gold);
+  glow(ctx,d.x,slot,68,'#ffb54544');
+  ctx.save();
+  ctx.beginPath();ctx.rect(d.x-60,slot,120,49);ctx.clip();
+  paper(d.x,slot-23+47*ease,s.order??target);
+  ctx.restore();
 }
 
 function dispenser(s,time){
@@ -427,7 +452,7 @@ function dispenser(s,time){
 function planDesk(a,s,x,y){
   const d=dock(a.place,0);
   // A low filing slot in the rear lip takes the completed plan before
-  // the next assignment. The last plan remains on the desk at replay end.
+  // the ticket printer uses the same slot.
   box(ctx,d.x-59,y-10,118,10,3,'#1c1c36','#525978',2);
   const t=s.file===a.ticket?Math.max(0,(s.t-.70)/.30):0;
   ctx.save();ctx.beginPath();ctx.rect(d.x-61,y-8,122,57);ctx.clip();
@@ -466,7 +491,7 @@ function courier(s){
       ctx.drawImage(strip,frame*w,row,w,h,0,0,w,h);
       ctx.restore();
       const held=sheetInHand(s);
-      paper(held.x,held.y,s.goal??target,held.tilt,face);
+      paper(held.x,held.y,s.order??s.goal??target,held.tilt,face);
       // The tip of the glove stays on the margin, clear of the digits.
       const [u,v,tw,th]=walk?[65,85-frame%2,15,9]:
         [[0,0,0,0],[61,89,20,9],[64,94,20,9],[68,90,17,9],[68,86,16,10],[65,85,15,9]][frame];
@@ -587,6 +612,8 @@ function scene(s,time,agents){
   }
   ctx.globalAlpha=1;
   dispenser(s,time);
+  readyTray(s);
+  monitors(s,agents);
   agents.forEach(a=>{
     const x=center(a.place),y=edge(a.place);
     const busy=a.role!=='Break';
@@ -637,6 +664,11 @@ function scene(s,time,agents){
       }
       ctx.restore();
     }
+    if(s.printer===a.place||s.kind==='duplicate'&&a.place===2)printer(a.place,s);
+    if(s.dispatch?.from===a.place&&s.dispatch.at==='printer'&&s.kind!=='liftOrder'){
+      const d=dock(a.place,0);
+      paper(d.x,d.y,s.dispatch.id);
+    }
     buildRack(a,s,y);
     if(a.role==='Planning')planDesk(a,s,x,y);
     if(busy&&a.place!==s.from)resident(a,time);
@@ -654,10 +686,12 @@ function scene(s,time,agents){
     else courier(s);
   }
   coffeeTable();
+}
+function monitors(s,agents){
   const count=agents.filter(a=>['Implementing','Fixing'].includes(a.role)).length;
   ctx.save();ctx.translate(0,-18);
   label('READY',370,94,30,'#deecff');
-  label(readyTickets.length+' tickets',402,134,29,'#ffe2a0');
+  label(s.ready.length+' tickets',402,134,29,'#ffe2a0');
   label(goalCount(s),402,178,29,mint);
   label('● JARVIS',854,100,30,mint);
   label(count+' / 5 writers',854,139,26,ice);
@@ -672,12 +706,27 @@ function goalCount(s){
   return count+(count===1?' goal':' goals');
 }
 function caption(s){
+  const who=names[s.from-1];
+  if(s.kind==='queue')return 'Waiting for both builds to finish';
+  if(s.kind==='plan')return names[planners[s.file]-1]+' completes '+s.file;
+  if(s.kind==='print')return names[s.printer-1]+' prints '+s.order+' for '+s.source;
+  if(s.kind==='duplicate')return 'Cobalt prepares two review copies';
+  if(s.order){
+    if(s.kind==='liftOrder')return who+' lifts the printed folder';
+    if(s.kind==='deposit')return who+' files '+s.order+' in Ready';
+    if(s.kind==='pickup')return who+' collects '+s.order;
+    if(s.kind==='deliver')return who+' sets down '+s.order;
+    if(s.kind==='carry')return who+' carries it to the '+(s.collecting?'bench':'cabinet');
+    if(!s.dispatch)return who+' starts '+s.order;
+    if(s.returning||s.collecting)return who+' heads to the cabinet';
+    if(s.dispatch.at==='cabinet')return who+' returns to the bench';
+    return who+' approaches the printer';
+  }
   if(s.rack){
-    const who=names[s.from-1],id=s.jobs[s.from].id;
-    return who+{finish:' finishes ',open:' starts '}[s.rack]+id;
+    const id=s.jobs[s.from].id;
+    return who+' finishes '+id;
   }
   if(s.goal){
-    const who=names[s.from-1];
     if(s.kind==='issue')return 'Dispenser releases '+s.goal;
     if(s.kind==='take')return who+' picks up '+s.goal;
     if(s.kind==='carry')return who+' carries '+s.goal+' to the bench';
@@ -685,7 +734,6 @@ function caption(s){
     return who+(s.goals[s.goal]==='desk'?' starts planning':' heads to the dispenser');
   }
   if(s.rest){
-    const who=names[s.from-1];
     if(s.returning)return who+' returns for the fix';
     return who+(s.kind==='walk'?' heads to the sofa':' sits down');
   }
@@ -700,12 +748,21 @@ function caption(s){
   return names[s.from-1]+' → '+destination+' · '+(s.copy?'Rules':'Spec')+' copy';
 }
 function subjectOf(s){
-  return s.rack?s.jobs[s.from].id:s.goal??target;
+  return s.rack?s.jobs[s.from].id:s.order??s.goal??(s.kind==='plan'?s.file:target);
 }
 function verdict(s){
-  if(s.rack)return s.rack==='finish'?'Build finished':'Next build';
+  if(s.rack)return 'Build finished';
+  if(s.kind==='plan')return 'Planning';
+  if(s.kind==='duplicate')return 'Copying';
+  if(s.order){
+    if(s.kind==='print')return 'Printing';
+    if(!s.dispatch)return 'Building';
+    if(s.dispatch.at==='cabinet')return s.ready.length+' ready';
+    return s.collecting?'To worktop':'To cabinet';
+  }
   if((s.stage===1||s.stage===3)&&s.locations.every(place=>place===2))return 'Awaiting review';
   if(s.goal)return s.goals[s.goal]==='desk'?'Planning':'Goal pickup';
+  if(s.stage===2&&s.locations[1]===5)return 'Spec changes requested';
   if(s.stage===4&&s.locations.includes('inside')){
     if(!s.from)return 'Gate busy';
     return s.locations[1]==='inside'?'Gate loaded':'Spec queued';
@@ -736,7 +793,7 @@ function portrait(img,actor,pose){
 function render(){
   const s=sample(time),stage=replay[s.stage],agents=assignments(s);
   scene(s,time,agents);
-  const carried=['lift','carry','lower','take','place'].includes(s.kind);
+  const carried=['lift','carry','lower','take','place','liftOrder','deposit','pickup','deliver'].includes(s.kind);
   $('delivery').hidden=!carried;
   if(carried){
     const held=sheetInHand(s);
@@ -747,14 +804,14 @@ function render(){
   $('seek').value=time;
   $('clock').textContent=clock(time)+' / '+clock(duration);
   if(following){
-    const focus=s.kind==='feed'?{x:815,y:1180}:s.from?{x:s.x,y:s.y-28}:
+    const focus=s.printer?home(s.printer):s.kind==='plan'?home(planners[s.file]):s.kind==='feed'?{x:815,y:1180}:s.from?{x:s.x,y:s.y-28}:
       s.stage>=4?{x:830,y:1180}:home(s.stage===3?3:2);
     const k=canvas.clientWidth/canvas.width;
     const pan=playing ? .20 : 1;
     view.scrollLeft+=Math.round((focus.x*k-view.clientWidth/2-view.scrollLeft)*pan);
     view.scrollTop+=Math.round((focus.y*k-view.clientHeight/2-view.scrollTop)*pan);
   }
-  const key=[s.rack,s.stage,s.from,s.kind,s.copy,s.locations,s.returning,s.goal,s.goal&&s.goals[s.goal]].join('/');
+  const key=s.start;
   if(previous===key)return;
   previous=key;
   buttons.forEach((b,i)=>{
@@ -763,13 +820,22 @@ function render(){
   });
   $('prev').disabled=s.stage===0;
   $('next').disabled=s.stage===5;
-  $('title').textContent=s.goal?'Planning · '+s.goal:stage.title;
-  $('note').textContent=s.goal?goals[s.goal]:stage.note;
+  const plan=s.goal??(s.kind==='plan'?s.file:null);
+  $('title').textContent=plan?'Planning · '+plan:s.order?'Ready cabinet · '+s.order:stage.title;
+  $('note').textContent=plan?goals[plan]:s.order?
+    (s.order===target?'Mint plans G-11 for Cobalt.':'Peach plans G-12 for Mint.')+
+    ' Work starts once the printed folder reaches the worktop.':stage.note;
   const subject=subjectOf(s);
   $('subject').textContent=subject;
   $('subject').setAttribute('aria-label','Inspect '+subject);
-  $('delivery').setAttribute('aria-label','Inspect '+(s.goal??target));
-  $('stock').textContent=readyTickets.length+' tickets · '+goalCount(s);
+  $('delivery').setAttribute('aria-label','Inspect '+subject);
+  $('stock').textContent=s.ready.length+' tickets · '+goalCount(s);
+  $('inventory').textContent='Ready tickets · '+s.ready.length;
+  $('ready').replaceChildren(...s.ready.map(id=>{
+    const source=ticketSource(id),li=document.createElement('li');
+    li.append(link(source.href,id+' · '+source.title));
+    return li;
+  }));
   $('remaining').textContent='Ready goals · '+waiting(s).length;
   $('goals').replaceChildren(...Object.entries(goals).map(([id,title])=>{
     const row=document.createElement('li'),number=document.createElement('b');
@@ -779,7 +845,7 @@ function render(){
     return row;
   }));
   $('status').textContent=caption(s);
-  const lead=(s.from??2)-1;
+  const lead=(s.from??s.printer??planners[plan]??2)-1;
   portrait($('lead'),lead,s.kind==='sit'?'sit-1':'stand');
   $('lead').hidden=!s.from&&s.stage>=4;
   $('lead').style.setProperty('--tone',cruxCharacters[lead].color);
@@ -851,18 +917,13 @@ async function start(){
   await Promise.all(files.map(load));
   furnish();
   let resume=false;
-  for(const id of readyTickets){
-    const source=ticketSource(id),li=document.createElement('li');
-    li.append(link(source.href,id+' · '+source.title));
-    $('ready').append(li);
-  }
   for(const id of ['subject','reader','delivery'])$(id).onclick=()=>{
-    const s=sample(time),goal=id==='reader'?null:s.goal;
+    const s=sample(time);
     resume=playing;setPlaying(false);
     $('portrait').hidden=true;
-    const idToShow=id==='subject'?subjectOf(s):goal??target;
+    const idToShow=id==='reader'?target:subjectOf(s);
     $('person').textContent=idToShow;
-    $('task').textContent=goal?goals[goal]:verdict(id==='reader'?{...s,goal:null,rack:null,rest:false}:s);
+    $('task').textContent=goals[idToShow]??(id==='reader'?replay[s.stage].gate:verdict(s));
     $('engine').hidden=true;
     references(idToShow);
     $('assignment').showModal();
@@ -902,10 +963,10 @@ async function start(){
   buttons.forEach(b=>b.disabled=false);
   $('play').disabled=false;
   $('play').onclick=()=>setPlaying(!playing);
-  for(const kind of ['sit','feed','issue']){
-    const clip=scenes.find(s=>s.kind===kind);
+  for(const kind of ['sit','feed','issue','second']){
+    const clip=scenes.find(s=>kind==='second'?s.goal==='G-12':s.kind===kind&&(kind!=='sit'||s.stage===1));
     const start=kind==='sit'?scenes.find(s=>s.from===clip.from&&s.kind==='lower'&&s.copy===1).start:
-      kind==='issue'?0:clip.start-2;
+      kind==='issue'?0:kind==='second'?clip.start:clip.start-2;
     $(kind).onclick=()=>{
       setPlaying(false);
       jump(start);
