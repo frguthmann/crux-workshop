@@ -47,12 +47,19 @@ Use http://127.0.0.1:8111/flexible-demo.html or open the HTML export.
 the assignment. Follow is optional. Goal pickup shows the first of three
 dispenser trips. Gate intake shows both rollers and the reader.
 
-## Checkpoint
+## Verified replay at 7924112
 
-All twelve demo tests and the workshop regressions pass. The tests cover
-continuous assignments, receipt after completion, ticket links, paths,
-free seats, physical handoffs, the three goals and both gate feeds.
-Chromium at 390 × 844 passed the offline checks. Inspected queue, review
-and recall frames. Other viewport checks and continuous playback are in
-progress. Captures and the tested export are under /workspace/scratch/Flow/.
-See /tmp/flowqa and /tmp/playflowlog. Physical Android remains untested.
+All twelve demo tests and the workshop regressions passed. The browser
+suite checked twelve viewport sizes from 320 to 1360 pixels wide with
+no page errors or additional requests. Every sampled scene kept Mauve
+on T-0173. Inspected the queue, active review, recall and fix. Offline
+playback at 2× reached merge after opening a bench and resizing twice.
+All three shortcuts worked. Chromium used a local route for the export.
+Direct file opening on physical Android remains untested.
+
+The Library copy of Crux-Workshop-Flow.html matches the browser test
+export byte for byte. Crux-Review-Flow.mp4 shows 0:15 through 1:13 at
+2× with the original replay messages. Both are in /workspace/scratch/Flow/
+alongside queue-390.png, review-390.png, rise-390.png, review-844.png,
+review-1360.png and gate-sequence.png. The logs are in /tmp/flowqa,
+/tmp/playflowlog and /tmp/flowreg.
