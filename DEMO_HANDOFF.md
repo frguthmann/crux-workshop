@@ -94,9 +94,17 @@ Eleven demo tests and the workshop regressions pass. On Chromium at
 direction and every quarter second while the worker is away. It travels
 53 canvas pixels, stays in the rack and returns to the same position.
 The test also checks the console link and the shortcut start.
-Other viewport checks are running. The task directory is
+All twelve Chromium viewport checks passed on the 81a198e HTML export.
+No page errors or additional requests were observed. Offline 2× playback
+kept T-0173 selected from pause through resume, including after opening
+the stored ticket panel on the bench. The Library HTML is byte-identical
+to the tested copies. Physical Android remains untested.
+
+The task directory is
 /workspace/scratch/Mauve/ with Mauve-T0173.mp4, Mauve-T0173.png and
-Mauve-Sofa.png. See /tmp/mauvetest-390 and /tmp/mauve-other-log.
+Mauve-Sofa.png. See /tmp/mauvetest-390, /tmp/mauve-other-log and
+/tmp/mauveplay-log. The silent video captures 316 frames from the
+standalone replay at 2× with the current message below the canvas.
 
 ## Earlier verification at e89cf6a
 
