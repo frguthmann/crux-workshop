@@ -10,7 +10,7 @@ out.mkdir(parents=True, exist_ok=True)
 html = out / 'Crux-Workshop-Atelier.html'
 subprocess.run(['node', 'tools/export-flexible-demo.mjs', str(html)], check=True)
 timeline = """
-import {scenes,sample,duration,dock,scale} from './site/flexible-motion.mjs';
+import {scenes,sample,duration,dock,scale,cabinet} from './site/flexible-motion.mjs';
 const at=(s,t=.5)=>sample(s.start+(s.end-s.start)*t);
 const frames=[];
 for (const s of scenes.filter(s=>s.kind==='lift')){
@@ -33,6 +33,17 @@ const widths={
   fix:paper(work(2),2),continuous:paper(work(3),3),recheck:paper(work(3),1),
   gate:{t:checks.find(s=>s.kind==='feed').start,...dock('gate',0)}
 };
+for(const id of ['T-0165','T-0176']){
+  const trip=checks.filter(s=>s.order===id);
+  const print=trip.find(s=>s.kind==='print'),drop=trip.find(s=>s.kind==='deliver');
+  widths[id+' printed']={t:print.end,...dock(print.printer,0)};
+  widths[id+' cabinet']={t:trip.find(s=>s.kind==='rise').start,...cabinet};
+  widths[id+' delivered']={t:drop.end,...dock(drop.from,0)};
+  for(const collecting of [false,true]){
+    const s=trip.filter(s=>s.kind==='carry'&&!!s.collecting===collecting).sort((a,b)=>b.distance-a.distance)[0];
+    widths[id+(collecting?' inbound':' outbound')]={t:(s.start+s.end)/2,x:s.x+s.face*58*scale,y:s.y-42*scale};
+  }
+}
 console.log(JSON.stringify({duration,frames,checks,widths}));
 """
 data = json.loads(subprocess.check_output(['node','--input-type=module','-e',timeline]))
@@ -107,6 +118,13 @@ with sync_playwright() as pw:
             const mauve=document.querySelectorAll('#list button')[2];
             if(mauve.querySelector('span').textContent!=='Implementing'||
                mauve.querySelector('em').textContent!=='T-0173')problems.push(['interrupted',s.start]);
+            const stock=document.querySelector('#stock'),links=[...document.querySelectorAll('#ready a')];
+            if(!stock.textContent.startsWith(s.ready.length+' tickets')||
+               document.querySelector('#inventory').textContent!=='Ready tickets · '+s.ready.length||
+               links.length!==s.ready.length||links.some((a,i)=>!a.href.includes('/'+s.ready[i]+'-')))
+              problems.push(['inventory',s.start]);
+            if(s.order&&document.querySelector('#subject').textContent!==s.order)problems.push(['order',s.start]);
+            if(s.kind==='plan'&&document.querySelector('#subject').textContent!==s.file)problems.push(['goal',s.start]);
             const k=rect.width/1224,x=rect.x+s.x*k,y=rect.y+s.y*k;
             if(msg.top<0||msg.right>innerWidth||msg.bottom>innerHeight||rect.width>v.width||rect.height>v.height+1||v.right>innerWidth||
                document.documentElement.scrollWidth>innerWidth||
@@ -133,6 +151,38 @@ with sync_playwright() as pw:
         assert p.inner_text('#remaining')=='Ready goals · 2'
         assert 'G-11' in p.inner_text('#goals') and 'Planning' in p.inner_text('#goals')
         p.click('#drawers button')
+        for ticket,index in [('T-0165',1),('T-0176',5)]:
+            trip=[s for s in data['checks'] if s.get('order')==ticket]
+            recipient=p.locator('#list button').nth(index)
+            for phase in ['print','deposit','pickup','deliver']:
+                s=next(s for s in trip if s['kind']==phase)
+                seek((s['start']+s['end'])/2)
+                assert recipient.locator('em').inner_text()==(ticket if phase=='deliver' else '')
+                assert recipient.locator('small').inner_text()==''
+                assert recipient.locator('span').inner_text()!='Implementing'
+                if phase=='pickup':
+                    assert p.inner_text('#stock').startswith('7 tickets')
+                    p.click('#cabinet')
+                    assert p.locator('#ready a').count()==7
+                    assert '/'+ticket+'-' in p.locator('#ready a').last.get_attribute('href')
+                    p.click('#drawers button')
+                    p.wait_for_selector('#drawers',state='hidden')
+                    p.evaluate('scrollTo(0,0)')
+                if phase=='deliver':
+                    p.click('#delivery')
+                    assert p.inner_text('#person')==ticket
+                    assert '/'+ticket+'-' in p.locator('#links a').first.get_attribute('href')
+                    p.click('#assignment button')
+                    p.wait_for_selector('#assignment',state='hidden')
+                if w in (1360,390,844):
+                    p.screenshot(path=out/f'{ticket}-{phase}-{w}.png')
+                seek(s['end']+.01)
+                assert p.inner_text('#stock').startswith(('7' if phase=='deposit' else '6')+' tickets')
+            assert recipient.locator('span').inner_text()=='Implementing'
+            assert recipient.locator('em').inner_text()==ticket
+            seek(trip[0]['start']-1)
+            assert ticket not in p.inner_text('#list')
+            assert p.inner_text('#stock').startswith('6 tickets')
         drop=next(q for q in data['checks'] if q['kind']=='lower' and q['to']==4)
         peach=p.locator('#list button').nth(3)
         seek((drop['start']+drop['end'])/2)
@@ -237,10 +287,10 @@ with sync_playwright() as pw:
         assert p.input_value('#seek') == '0'
         p.select_option('#speed', '2')
         seek(0)
-        for i,model in enumerate(['S6.2','A6.2','S6.2','A6.2','S6.2','A6.2']):
+        for i,model in enumerate(['S6.2',None,'S6.2','A6.2','S6.2','A6.2']):
             p.locator('.inspect').nth(i).click()
-            assert p.inner_text('#engine') == 'Requested model · '+model
-            ticket=['T-0171','T-0165','T-0173','T-0174','T-0175',None][i]
+            assert p.inner_text('#engine') == ('Requested model · '+model if model else 'No model assigned')
+            ticket=['T-0171',None,'T-0173','T-0174','T-0175',None][i]
             if ticket:
                 assert ('/'+ticket+'-') in p.locator('#links a').first.get_attribute('href')
                 assert p.locator('#links a').first.get_attribute('rel')=='noopener noreferrer'
@@ -256,7 +306,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('#assignment',state='hidden')
         first=data['frames'][1]
         gate=next(q for q in data['checks'] if q['kind']=='feed')
-        for control,t in [('#subject',phases[-1]['end']+1),('#delivery',(first['start']+first['end'])/2),('#reader',gate['start']+.5)]:
+        for control,t in [('#subject',next(s['start'] for s in data['checks'] if s['kind']=='work')+1),('#delivery',(first['start']+first['end'])/2),('#reader',gate['start']+.5)]:
             seek(t)
             p.click(control)
             assert p.inner_text('#person')=='T-0165'
@@ -282,13 +332,16 @@ with sync_playwright() as pw:
         p.screenshot(path=out / f'viewport-{w}.png')
         print(w, 'errors', errors, 'extra requests', blocked, 'player', p.locator('#view').bounding_box())
         assert not errors and not blocked
-        for kind in ['issue','sit','feed']:
+        for kind in ['issue','second','sit','feed']:
             p.click('#'+kind)
             assert p.inner_text('#play') == 'Pause'
+            if kind=='second':
+                assert p.inner_text('#subject')=='G-12'
             if kind=='sit':
                 assert submitted['start']-.01<=float(p.input_value('#seek'))<review['start']
                 assert p.inner_text('#subject')=='T-0165'
             assert p.locator('.message').bounding_box()['y'] >= -1
             p.click('#play')
+        assert not errors and not blocked
         p.close()
     b.close()

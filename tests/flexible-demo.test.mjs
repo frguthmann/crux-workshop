@@ -321,3 +321,27 @@ test('seeking in either direction restores the full inventory and crew',()=>{
   }
  }
 });
+test('the delivered originals stay on their worktops until copying or filing',()=>{
+ const duplicate=scenes.filter(s=>s.kind==='duplicate');
+ assert.equal(duplicate.length,1);
+ for(const [id,p] of [[target,2],['T-0176',6]]){
+  const drop=scenes.find(s=>s.kind==='deliver'&&s.order===id);
+  const finish=id===target?duplicate[0]:scenes.find(s=>s.rack&&s.from===p);
+  assert.ok(finish.start>drop.end);
+  for(const s of scenes){
+   const onBench=s.start>=drop.end&&s.start<finish.end;
+   const papers=Object.values(s.jobs).filter(j=>j.id===id);
+   if(onBench){
+    assert.deepEqual(s.jobs[p],{id,state:'active'});
+    assert.equal(papers.length,1);
+    assert.ok(!s.seated.includes(p));
+    if(s!==finish)assert.equal(assignments(s)[p-1].role,'Implementing');
+   }else if(id!==target&&s.start>=finish.end){
+    assert.deepEqual(papers,[{id,state:'built'}]);
+    assert.equal(s.jobs[p].id,id);
+   }else assert.equal(papers.length,0);
+   if(s.start>=drop.end)assert.notEqual(s.dispatch?.id,id);
+   assert.equal(s.locations.length,s.start>=duplicate[0].end?2:0);
+  }
+ }
+});
