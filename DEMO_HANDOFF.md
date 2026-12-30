@@ -33,7 +33,7 @@ Python Playwright and a chromium executable on PATH.
 
     node tests/flexible-demo.test.mjs
     node tests/workshop.test.mjs
-    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Racks.html
+    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Mauve.html
     python tests/flexible-browser.py /tmp/workshop-qa
     python -m http.server 8111 --bind 127.0.0.1 --directory site
 
@@ -79,7 +79,26 @@ hand grip, rack, goal tray and gate belt. The large front plate identifies
 the assignment. The smaller physical folder moves. At a handoff, the
 courier can briefly obscure the rack while walking in front of it.
 
-## Verified replay at e89cf6a
+## Mauve and T-0173
+
+Sofa break now starts at 0:45.75 with the folder still on the lower
+middle worktop. The cradle rises before Mauve walks away. The hardware,
+ticket plate, rack and console stay with T-0173 throughout the break.
+Tap the console ID or open the bench to find the original ticket.
+The folder lowers at 1:09.86 and work resumes at 1:12.06.
+The 3:24 export predates the rack and hid the folder while Mauve rested.
+Use the 3:52 export named Crux-Workshop-Mauve.html.
+
+Eleven demo tests and the workshop regressions pass. On Chromium at
+390 x 844 the new test measures the folder edge at 37 points in each
+direction and every quarter second while the worker is away. It travels
+53 canvas pixels, stays in the rack and returns to the same position.
+The test also checks the console link and the shortcut start.
+Other viewport checks are running. The task directory is
+/workspace/scratch/Mauve/ with Mauve-T0173.mp4, Mauve-T0173.png and
+Mauve-Sofa.png. See /tmp/mauvetest-390 and /tmp/mauve-other-log.
+
+## Earlier verification at e89cf6a
 
 All eleven demo tests and the workshop regression suite passed. The new
 test follows each deposit, verifies a clear worktop before the first copy

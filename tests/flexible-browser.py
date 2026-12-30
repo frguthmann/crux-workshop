@@ -154,6 +154,52 @@ with sync_playwright() as pw:
         seek(handoff['end']+.1)
         assert p.inner_text('#status')=='Sand heads to the sofa'
         assert p.locator('#list button span').nth(4).inner_text()=='On break'
+        pause=next(q for q in data['checks'] if q.get('rack')=='pause' and q['from']==3)
+        back=next(q for q in data['checks'] if q.get('rack')=='resume' and q['from']==3)
+        seek((pause['end']+back['start'])/2)
+        assert p.inner_text('#subject')=='T-0173'
+        assert p.inner_text('#verdict')=='Paused in rack'
+        p.click('#subject')
+        assert '/T-0173-' in p.locator('#links a').first.get_attribute('href')
+        p.click('#assignment button')
+        p.wait_for_selector('#assignment',state='hidden')
+        if w==390:
+            # Track the lower gold edge as the folder rises, stays in
+            # the rack for the whole trip and returns to the same spot.
+            samples=p.evaluate("""([pause,back])=>{
+              const slider=document.querySelector('#seek');
+              const ctx=document.querySelector('canvas').getContext('2d');
+              const positions=[];
+              const track=t=>{
+                slider.value=t;slider.oninput();
+                const pixels=ctx.getImageData(634,790,90,104).data;
+                let band=0;
+                for(let row=103;row>=0;row--){
+                  let gold=0;
+                  for(let i=row*360;i<(row+1)*360;i+=4){
+                    if(pixels[i]>240&&pixels[i+1]>190&&pixels[i+1]<220&&pixels[i+2]<135)gold++;
+                  }
+                  // Ignore the one-pixel status LED under the paper.
+                  band=gold>80?band+1:0;
+                  if(band===3)return 790+row+2;
+                }
+                return null;
+              };
+              for(const move of [pause,back]){
+                const path=[];
+                for(let i=0;i<=36;i++)path.push(track(move.start+(move.end-move.start)*i/36));
+                positions.push(path);
+              }
+              const resting=[];
+              for(let t=pause.end;t<back.start;t+=.25)resting.push(track(t));
+              return [...positions,resting];
+            }""",[pause,back])
+            up,down,resting=samples
+            assert all(y is not None for path in samples for y in path)
+            assert up[0]==down[-1] and up[0]-up[-1]==53 and set(resting)=={up[-1]}=={down[0]}
+            assert all(0<=a-b<=4 for path in (up,down[::-1]) for a,b in zip(path,path[1:]))
+        seek(back['end']+.1)
+        assert p.locator('#list button em').nth(2).inner_text()=='T-0173'
         for kind in ['rest','feed','sit','rise']:
             s = next(q for q in data['checks'] if q['kind']==kind)
             seek((s['start']+s['end'])/2)
@@ -267,6 +313,9 @@ with sync_playwright() as pw:
         for kind in ['issue','sit','feed']:
             p.click('#'+kind)
             assert p.inner_text('#play') == 'Pause'
+            if kind=='sit':
+                assert pause['start']-.01<=float(p.input_value('#seek'))<pause['end']
+                assert p.inner_text('#subject')=='T-0173'
             assert p.locator('.message').bounding_box()['y'] >= -1
             p.click('#play')
         p.close()

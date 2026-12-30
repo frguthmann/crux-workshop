@@ -359,26 +359,32 @@ const rackNames={next:'Next',paused:'Paused',built:'Built'};
 function rackLabel(job){
   return rackNames[job.state]+' · '+job.id;
 }
-function buildRack(a,s,x,y){
+function buildRack(a,s,y){
   const job=s.jobs[a.place],moving=s.rack&&s.from===a.place;
   const up=moving&&['pause','finish'].includes(s.rack);
   const state=up?(s.rack==='pause'?'paused':'built'):job.state;
   const {x:cx,y:cy}=dock(a.place,0);
-  if(state==='active'){
-    paper(cx,cy,job.id);
-    return;
-  }
+  const active=state==='active';
   const tone=state==='built'?mint:state==='next'?ice:gold;
   const p=moving?Math.min(1,Math.max(0,(s.t-.12)/.73)):1;
   const eased=p*p*(3-2*p);
-  const lift=moving&&!up?1-eased:eased;
+  const lift=active?0:moving&&!up?1-eased:eased;
   // A pair of guides and a lit carriage move the work order up the tool
   // board. The lower rail remains accessible to the visiting reviewer.
-  box(ctx,cx-62,y-92,124,84,6,'#161d34','#91a3c8',3);
-  label(rackNames[state],cx,y-66,23,tone);
+  // The cradle and guide rails stay bolted to the bench. Roll the
+  // status panel down over the tools as the folder rises.
+  if(lift>0){
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx-65,y-94,130,90*Math.min(1,2*lift));
+    ctx.clip();
+    box(ctx,cx-62,y-92,124,84,6,'#161d34','#91a3c8',3);
+    label(rackNames[state],cx,y-66,23,tone);
+    ctx.restore();
+  }
   for(const d of [-59,54]){
     box(ctx,cx+d,y-58,6,63,2,'#8489ac','#1b1933',2);
-    box(ctx,cx+d,y-58,6,12,2,tone);
+    box(ctx,cx+d,y-7-51*lift,6,12,2,tone);
   }
   const py=cy-53*lift;
   box(ctx,cx-58,py+13,116,11,3,'#434769','#161932',3);
@@ -583,6 +589,8 @@ function scene(s,time,agents){
   agents.forEach(a=>{
     const x=center(a.place),y=edge(a.place);
     const busy=a.role!=='Break';
+    const parked=!busy&&s.jobs[a.place].state==='paused';
+    const holding=parked||(s.from===a.place&&['pause','resume'].includes(s.rack));
     const color=busy?colors[a.role]??mint:'#afb8cd';
     const role=a.role==='Implementing'?'Building':a.role;
     box(ctx,x-22,y-144,173,54,7,'#14152b','#10152e',5);
@@ -590,10 +598,13 @@ function scene(s,time,agents){
     box(ctx,x-17,y-142,163,2,1,'#c6d6ee66');
 
     ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillStyle=color;
-    ctx.fillText(busy?role:'Free',x+64,y-109,161);
+    ctx.fillText(parked?'On break':busy?role:'Free',x+64,y-109,161);
     if(busy){
       ticketHolder(a,x,y);
       label(a.model+'*',x+67,y+96,34,gold);
+    }else if(parked){
+      ticketHolder({...a,ticket:s.jobs[a.place].id},x,y);
+      label('Hold',x+67,y+96,31,gold);
     }else{
       for(const dx of [-130,1]){
         box(ctx,x+dx,y+58,129,53,4,'#596592','#151834',4);
@@ -608,9 +619,15 @@ function scene(s,time,agents){
       box(ctx,x-117,y+114,237,5,2,'#161932');
       box(ctx,x-116,y+115,onTask?235:62,3,1,color);
     }
-    const hardware=a.role==='Implementing'||a.role==='Fixing';
+    const hardware=holding||a.role==='Implementing'||a.role==='Fixing';
     const receiving=replay[s.stage].moves.some(m=>m.to===a.place);
-    if(!receiving&&!s.locations.includes(a.place)&&s.from!==a.place){
+    if(holding){
+      ctx.save();
+      ctx.translate(0,y-483);
+      tools(home(a.place).x,'build',0);
+      ctx.restore();
+    }
+    if(holding||(!receiving&&!s.locations.includes(a.place)&&s.from!==a.place)){
       ctx.save();ctx.translate(x,y);
       if(hardware&&[4,5,3].includes(a.place)){
         piece(ctx,[565,435,96,53],[-36,-16,46,43],
@@ -621,12 +638,10 @@ function scene(s,time,agents){
       }else if(a.role==='Planning'){
         piece(ctx,[271,422,44,64],[-29,-51,34,61],
           [273,445,283,445,274,427,281,421,290,438,299,423,311,427,302,444,312,444,309,482,278,482]);
-      }else if(!busy){
-        piece(ctx,[179,450,68,43],[2,-9,73,46],[178,491,193,451,245,451,237,491]);
       }
       ctx.restore();
     }
-    buildRack(a,s,x,y);
+    buildRack(a,s,y);
     if(a.role==='Planning')planDesk(a,s,x,y);
     if(busy&&a.place!==s.from)resident(a,time);
   });
@@ -688,7 +703,16 @@ function caption(s){
   const destination=s.to==='gate'?'gate':names[s.to-1];
   return names[s.from-1]+' → '+destination+' · '+(s.copy?'Rules':'Spec')+' copy';
 }
+// A round trip to the sofa still belongs to the parked build. Retired
+// reviewers leave the console on the copy they just delivered.
+function pausedTrip(s){
+  return s.rest&&s.jobs[s.from].state==='paused';
+}
+function subjectOf(s){
+  return (s.rack||pausedTrip(s))?s.jobs[s.from].id:s.goal??target;
+}
 function verdict(s){
+  if(pausedTrip(s))return 'Paused in rack';
   if(s.rack)return {pause:'Saving work',finish:'Build finished',open:'Next build',resume:'Back to work'}[s.rack];
   if(s.goal)return s.goals[s.goal]==='desk'?'Planning':'Goal pickup';
   if(s.stage===4&&s.locations.includes('inside')){
@@ -750,7 +774,7 @@ function render(){
   $('next').disabled=s.stage===5;
   $('title').textContent=s.goal?'Planning · '+s.goal:stage.title;
   $('note').textContent=s.goal?goals[s.goal]:stage.note;
-  const subject=s.rack?s.jobs[s.from].id:s.goal??target;
+  const subject=subjectOf(s);
   $('subject').textContent=subject;
   $('subject').setAttribute('aria-label','Inspect '+subject);
   $('delivery').setAttribute('aria-label','Inspect '+(s.goal??target));
@@ -845,9 +869,9 @@ async function start(){
     const s=sample(time),goal=id==='reader'?null:s.goal;
     resume=playing;setPlaying(false);
     $('portrait').hidden=true;
-    const idToShow=id==='subject'&&s.rack?s.jobs[s.from].id:goal??target;
+    const idToShow=id==='subject'?subjectOf(s):goal??target;
     $('person').textContent=idToShow;
-    $('task').textContent=goal?goals[goal]:verdict({...s,goal:null,rack:id==='reader'?null:s.rack});
+    $('task').textContent=goal?goals[goal]:verdict(id==='reader'?{...s,goal:null,rack:null,rest:false}:s);
     $('engine').hidden=true;
     references(idToShow);
     $('assignment').showModal();
@@ -889,9 +913,11 @@ async function start(){
   $('play').onclick=()=>setPlaying(!playing);
   for(const kind of ['sit','feed','issue']){
     const clip=scenes.find(s=>s.kind===kind);
+    const start=kind==='sit'?scenes.find(s=>s.from===clip.from&&s.rack==='pause').start:
+      kind==='issue'?0:clip.start-2;
     $(kind).onclick=()=>{
       setPlaying(false);
-      jump(kind==='issue'?0:clip.start-(kind==='sit'?3:2));
+      jump(start);
       window.scrollTo(0,0);
       setPlaying(true);
     };
