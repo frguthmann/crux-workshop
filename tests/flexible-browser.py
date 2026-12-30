@@ -10,7 +10,7 @@ out.mkdir(parents=True, exist_ok=True)
 html = out / 'Crux-Workshop-Atelier.html'
 subprocess.run(['node', 'tools/export-flexible-demo.mjs', str(html)], check=True)
 timeline = """
-import {scenes,sample,duration} from './site/flexible-motion.mjs';
+import {scenes,sample,duration,dock,scale} from './site/flexible-motion.mjs';
 const at=(s,t=.5)=>sample(s.start+(s.end-s.start)*t);
 const frames=[];
 for (const s of scenes.filter(s=>s.kind==='lift')){
@@ -20,7 +20,20 @@ for (const s of scenes.filter(s=>s.kind==='lift')){
   frames.push(at(s),at(lane),at(trip.find(q=>q.kind==='lower')));
 }
 const checks=scenes.map(s=>at(s));
-console.log(JSON.stringify({duration,frames,checks}));
+// Sample the rendered work order at equivalent points in each chapter.
+const work=stage=>checks.find(s=>s.stage===stage&&s.kind==='work');
+const paper=(s,place)=>({t:(s.start+s.end)/2,...dock(place,0)});
+const held=frames[1];
+const widths={
+  build:paper(work(0),4),
+  rack:{...paper(frames[0],4),y:dock(4,0).y-53},
+  carry:{t:(held.start+held.end)/2,x:held.x+held.face*58*scale,y:held.y-42*scale},
+  spec:paper(checks.find(s=>s.kind==='rest'),4),
+  rules:paper(checks.find(s=>s.kind==='rest'),5),
+  fix:paper(work(2),2),resume:paper(work(3),4),recheck:paper(work(3),1),
+  gate:{t:checks.find(s=>s.kind==='feed').start,...dock('gate',0)}
+};
+console.log(JSON.stringify({duration,frames,checks,widths}));
 """
 data = json.loads(subprocess.check_output(['node','--input-type=module','-e',timeline]))
 with sync_playwright() as pw:
@@ -46,6 +59,29 @@ with sync_playwright() as pw:
 
         def seek(t):
             p.locator('#seek').evaluate('(e,t)=>{e.value=t;e.oninput()}', t)
+        if w == 390:
+            # Measure the solid gold strip below the ID. Allow for subpixel
+            # edges when the paper tilts or moves in the courier's hand.
+            widths=p.evaluate("""points=>{
+              const slider=document.querySelector('#seek');
+              const ctx=document.querySelector('canvas').getContext('2d');
+              const result={};
+              for(const [name,{t,x,y}] of Object.entries(points)){
+                slider.value=t;slider.oninput();
+                const pixels=ctx.getImageData(x-65,y+13,130,1).data;
+                let longest=0,run=0;
+                for(let i=0;i<pixels.length;i+=4){
+                  const gold=pixels[i]>240&&pixels[i+1]>190&&pixels[i+1]<220&&pixels[i+2]<135;
+                  run=gold?run+1:0;
+                  longest=Math.max(longest,run);
+                }
+                result[name]=longest;
+              }
+              return result;
+            }""", data['widths'])
+            assert all(100<=value<=106 for value in widths.values()), widths
+            print('Folder widths', widths)
+            seek(0)
         if w == 1360:
             p.evaluate("""frames=>{
      const c=document.createElement('canvas'),g=c.getContext('2d');

@@ -79,12 +79,27 @@ hand grip, rack, goal tray and gate belt. The large front plate identifies
 the assignment. The smaller physical folder moves. At a handoff, the
 courier can briefly obscure the rack while walking in front of it.
 
-## Verification in progress
+## Verified replay at e89cf6a
 
-All eleven demo tests and the workshop regression suite pass. The new
-test follows each deposit, verifies an empty worktop before receipt and
-checks the same ticket resumes. Inspected both grips, the first receipt
-and the linked tickets on mobile. Recheck the offline export at twelve
-viewport sizes and run through merge. Capture files go under
-/workspace/scratch/Racks/ using the commands above. Physical Android
-still needs a device check.
+All eleven demo tests and the workshop regression suite passed. The new
+test follows each deposit, verifies a clear worktop before the first copy
+arrives and checks the same paused ticket resumes. Both grips, the first
+delivery, the two distinct links, the sofa and gate have been inspected.
+
+Chromium passed all twelve viewport checks with no page errors or extra
+requests. The 390 x 844 run also passed a new canvas regression test.
+The solid band below the ID measured 103 pixels in hand, at initial build,
+both reviews, repair, resume, recheck and gate. The upright rack measured
+104 pixels. These are canvas pixels, independent of screen scaling.
+
+The 2× offline replay reached merge after pausing for details and resizing
+twice. The three shortcuts worked. Chromium policy blocks file URLs here,
+so Playwright served the export locally and then disabled network access.
+Opening the downloaded HTML directly on physical Android remains untested.
+
+The Library copy matches both tested exports byte for byte. Task files
+under /workspace/scratch/Racks/ include Crux-Workshop-Racks.html,
+Crux-Bench-Sequence.png, Crux-Review.png, Crux-Links.png and Crux-Gate.png.
+See handoffs.png for all eight trips, links-390.png for the two tickets
+and feed-844.png for the landscape layout. The task logs are in
+/tmp/testracks-final, /tmp/rackmeasured and /tmp/playrack-final.
