@@ -5,32 +5,47 @@ entry, deployment and real feed separate. All times, assignments, requested
 models, readiness and outcomes are illustrative. No live activity is read
 or written. Only the pinned ticket documents and PR #306 are real links.
 
-## Work goes to available Crux
+## Follow a goal into the ready cabinet
 
-The replay opens with five builds and a planning assignment. Mauve keeps
-T-0173 from the first frame to the last. No scene can suspend or resume
-a build. T-0178 stays in the ready cabinet with five other tickets.
+Times below are on the replay clock. Playback defaults to 2×.
 
-Select Review. T-0165 is queued on Cobalt's bench while Peach and Sand
-finish T-0174 and T-0175. Their finished implementation folders go into
-the Built racks. Built means that implementation is complete. It says
-nothing about approval or merge. Each reviewer starts on receipt of the
-corresponding copy. Tap a bench to inspect both the current and filed links.
+- **G-11 pickup** starts with four existing builds, Mint heading to the
+  dispenser and Cobalt on the sofa. Mint brings G-11 to the bench, plans,
+  files the goal and prints T-0165. The ready count rises from six to seven
+  at 0:30. Cobalt collects the folder at 0:45 and the count returns to six.
+  Implementation starts after placement at 0:48. Mint walks to the sofa.
+- **Review** starts with two copies queued on Cobalt's bench. Peach and
+  Sand file T-0174 and T-0175 in their Built racks before receiving the
+  spec and rules copies. Built means implementation is complete. Tap a
+  bench to inspect the current and filed links. **Free Crux** follows
+  Cobalt to the sofa after the second handoff.
+- **Repair** starts at 1:42. The spec rejection calls Cobalt back. The
+  first returned copy lands at 1:57 and the fix begins. Sand continues
+  the independent rules check while Peach takes a planning assignment.
+- **G-12 pickup** jumps to Peach's dispenser trip at 2:01. Peach files
+  G-12, prints T-0176 and deposits the folder at 2:22. Mint leaves the
+  sofa, collects it at 2:34 and places it at 2:41. The same six original
+  tickets remain available, including T-0178. Sand returns the rules copy.
+- **Recheck** waits for Saffron and Mint to file T-0171 and T-0176.
+  **Gate intake** follows the two approved copies through the rollers.
+  Saffron collects G-13 and files that reporting plan during gate testing.
+  Only T-0165 has a simulated merge. At 4:50 Saffron records the result,
+  four Crux are free and Mauve is still working on T-0173.
 
-Select Free Crux. After handing off the second copy, Cobalt walks to the
-sofa. The spec rejection calls Cobalt back at 0:56. The first returned
-copy reaches the worktop at 1:11 and the fix begins. Sand brings the rules
-copy back and is free after delivery. Saffron and Mint finish T-0171 and
-T-0176 before the second review. Both revised copies pass through the gate.
-Only T-0165 has a simulated merge. The replay ends at 3:30 with Mauve
-still working, Saffron planning and four free Crux.
+## How custody works
 
-The rack only opens or files work. The scenario schedules completions
-separately from deliveries in site/flexible-motion.mjs. A delivery to an
-occupied build bench or a seated recipient fails during timeline creation.
-The physical copy locations, goal custody, work orders and seats are
-snapshotted for deterministic seeking. Assignment labels and ticket links
-come from the corresponding state in site/flexible-demo-model.mjs.
+site/flexible-motion.mjs schedules trips, draws from the dispenser and
+snapshots goal states, ready inventory, transfers, work orders, review
+copies and seats. A print follows filing. The new folder moves from the
+printer to the planner's grip, the tray, the implementer's grip and finally
+the worktop. The cabinet count changes at the ends of deposit and pickup.
+Only worktop delivery activates a new job. Copying keeps the delivered
+original in place and prints a second sheet behind it.
+
+site/flexible-demo-model.mjs derives assignments from the current snapshot.
+The chapter descriptions and pinned ticket documents never seed a future
+rack. site/flexible-demo.mjs renders the room, counters, links and inspector
+from the same snapshot. Follow is optional.
 
 ## Reproduce
 
@@ -43,23 +58,22 @@ Run from the repository root with Node, Python Playwright and Chromium.
     python -m http.server 8111 --bind 127.0.0.1 --directory site
 
 Use http://127.0.0.1:8111/flexible-demo.html or open the HTML export.
-2× is the default speed. Tap the ticket number or a workbench to inspect
-the assignment. Follow is optional. Goal pickup shows the first of three
-dispenser trips. Gate intake shows both rollers and the reader.
+The browser suite intercepts a local test URL with the exported HTML and
+blocks other requests. Screenshots include both transfers at 390, 844 and
+1360 pixels wide, plus the eight review trips and gate intake.
 
-## Verified replay at 7924112
+## Verification at 556baab
 
-All twelve demo tests and the workshop regressions passed. The browser
-suite checked twelve viewport sizes from 320 to 1360 pixels wide with
-no page errors or additional requests. Every sampled scene kept Mauve
-on T-0173. Inspected the queue, active review, recall and fix. Offline
-playback at 2× reached merge after opening a bench and resizing twice.
-All three shortcuts worked. Chromium used a local route for the export.
-Direct file opening on physical Android remains untested.
+All 16 demo tests and the workshop regressions passed. The browser suite
+checked 12 viewports from 320 to 1360 pixels wide with no page errors or
+additional requests. It measured both folders on the printer, both trips,
+the cabinet tray and the receiving worktop. Each measured 103 canvas pixels
+across the gold strip. The two exports matched byte for byte.
 
-The Library copy of Crux-Workshop-Flow.html matches the browser test
-export byte for byte. Crux-Review-Flow.mp4 shows 0:15 through 1:13 at
-2× with the original replay messages. Both are in /workspace/scratch/Flow/
-alongside queue-390.png, review-390.png, rise-390.png, review-844.png,
-review-1360.png and gate-sequence.png. The logs are in /tmp/flowqa,
-/tmp/playflowlog and /tmp/flowreg.
+A separate offline playback at the default 2× speed ran from the opening
+through the simulated merge, resizing twice. The count was 6 → 7 → 6 → 7 → 6.
+Managed Chromium blocked direct file navigation, so this run also used a
+local Playwright route. Direct device file opening remains unverified.
+
+The standalone Crux-Workshop-Flow.html and the two 2× excerpts in
+Crux-Cabinet-Flow.mp4 are review artifacts outside the repository.
