@@ -5,7 +5,6 @@ import {HANDOFF_ART as art} from './handoff-art.mjs';
 export const scale=1.08;
 export const rows=[[4,2,5],[1,3,6]];
 const row=p=>rows[0].includes(p)?0:1;
-export const station=p=>'AB'[row(p)]+(rows[row(p)].indexOf(p)+1);
 export const center=p=>p==='gate'?730:212+400*rows[row(p)].indexOf(p);
 export const edge=p=>p==='gate'?1250:458+396*row(p);
 export const aisle=p=>edge(p)-115;
@@ -22,13 +21,14 @@ function grip(p,copy,face){
 
 export const scenes=[];
 let clock=0;
-const locations=[2,2];
+const locations=[2,2],seated=[];
+export const seat=index=>({x:181+index*105,y:1354});
 function cue(seconds,data){
-  scenes.push({...data,locations:[...locations],start:clock,end:clock+seconds});
+  scenes.push({...data,locations:[...locations],seated:[...seated],start:clock,end:clock+seconds});
   clock+=seconds;
 }
 function route(event){
-  let foot=home(event.from);
+  let foot=event.origin??home(event.from);
   return {
     walk(dest,held=false){
       const distance=Math.hypot(dest.x-foot.x,dest.y-foot.y);
@@ -61,25 +61,43 @@ function deliver(stage,{from,to},copy){
     hold('feed',3.2);
     locations[copy]='inside';
   }
+  if(replay[stage].agents[from-1].role==='Idle'){
+    lounge(stage,from,{...finish,y:aisle(to)});
+    return;
+  }
   for(const p of bridge.reverse())walk(p);
   walk({...home(from),y:aisle(from)});
   walk(home(from));
 }
 
-function breakTime(){
-  const {walk,hold}=route({stage:1,from:3,face:1,rest:true});
-  // Keep clear of both sofa arms and the coffee table. Approach from the front.
-  const path=[home(3),{x:home(3).x,y:aisle(3)},{x:412,y:aisle(3)},{x:412,y:1135},
-    {x:570,y:1135},{x:570,y:1336},{x:413,y:1336}];
+// Fill seats from the far arm toward the entry. A departing courier
+// can continue from the delivery aisle instead of backtracking to work.
+function lounge(stage,from,origin=home(from),temporary=false){
+  const index=seated.length;
+  const {walk,hold}=route({stage,from,origin,face:1,rest:true,index});
+  const gap=origin.x<612?412:812;
+  const path=[origin];
+  if(origin.y===home(from).y)path.push({x:origin.x,y:aisle(from)});
+  if(origin.y!==aisle('gate')){
+    path.push({x:gap,y:path.at(-1).y},{x:gap,y:aisle('gate')});
+  }
+  path.push({x:610,y:aisle('gate')},{x:610,y:1354},seat(index));
   for(const p of path.slice(1))walk(p);
   hold('sit',.9);
+  if(!temporary){seated.push(from);return}
   hold('rest',6);
   hold('rise',.9);
-  for(const p of path.reverse().slice(1))walk(p);
+  // Mark the reverse leg for the activity log.
+  for(const p of path.reverse().slice(1)){walk(p);scenes.at(-1).returning=true}
 }
 replay.forEach((stage,i)=>{
+  for(const a of stage.agents){
+    if(a.role==='Idle'&&!seated.includes(a.place)&&!stage.moves.some(m=>m.from===a.place)){
+      lounge(i,a.place);
+    }
+  }
   stage.moves.forEach((move,copy)=>deliver(i,move,copy));
-  if(i===1)breakTime();
+  if(i===1)lounge(i,3,home(3),true);
   else cue(i===4?7:5,{stage:i,kind:'work'});
 });
 export const duration=clock;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {replay,countWriters,target} from '../site/flexible-demo-model.mjs';
+import {replay,countWriters,target,assignments} from '../site/flexible-demo-model.mjs';
 test('six stable places, at most five writers, explicitly requested models',()=>{
  for(const s of replay){assert.deepEqual(s.agents.map(a=>a.place),[1,2,3,4,5,6]);assert.ok(countWriters(s)<=5);for(const a of s.agents)assert.equal(a.requested,true)}
  assert.equal(countWriters(replay[0]),5);
@@ -14,8 +14,8 @@ test('fictional dossier goes through parallel review, correction, second review,
  assert.equal(replay[4].gate,'Testing T-0165');assert.equal(replay.filter(s=>s.merged).length,1);assert.equal(replay.at(-1).gate,'Passed T-0165');
 });
 
-import {scenes,sample,chapters,duration,home,dock,aisle,scale} from '../site/flexible-motion.mjs';
-test('each courier walks home and neither copy changes desks without a delivery',()=>{
+import {scenes,sample,chapters,duration,home,seat,dock,aisle,scale} from '../site/flexible-motion.mjs';
+test('each courier reaches a seat or a workbench and neither copy changes desks without a delivery',()=>{
  const copies=[2,2],feet=Array.from({length:6},(_,i)=>home(i+1));
  assert.equal(chapters.length,6);
  for(const s of scenes){
@@ -34,31 +34,34 @@ test('each courier walks home and neither copy changes desks without a delivery'
   if(!s.rest&&Math.abs(s.a.x-s.b.x)>205)assert.ok([aisle(1),aisle(2),aisle('gate')].includes(s.a.y));
  }
  assert.deepEqual(copies,["inside","inside"]);
- feet.forEach((f,i)=>assert.deepEqual(f,home(i+1)));
+ feet.forEach((f,i)=>{
+   const pos=scenes.at(-1).seated.indexOf(i+1);
+   assert.deepEqual(f,pos<0?home(i+1):seat(pos));
+ });
 });
 test('sample at 60 Hz to check clearance and continuous feet',()=>{
  let last=Array.from({length:6},(_,i)=>home(i+1));
  for(let t=0;t<duration;t+=1/60){
   const s=sample(t);
-  last=last.map((p,i)=>s.from===i+1?p:home(i+1));
+
   if(!s.from)continue;
   const p=last[s.from-1];
   assert.ok(Math.hypot(p.x-s.x,p.y-s.y)<4);
   last[s.from-1]=s;
-  assert.ok(s.y<=1336 && s.x>=80 && s.x<1160);
+  assert.ok(s.y<=1354 && s.x>=80 && s.x<1160);
   last.forEach((other,i)=>{
    if(i!==s.from-1)assert.ok(Math.hypot(other.x-s.x,other.y-s.y)>64);
   });
  }
 });
 
-import {center,edge,intake,station} from '../site/flexible-motion.mjs';
+import {center,edge,intake,rows} from '../site/flexible-motion.mjs';
 test('two distinct rows, open crossings, sofa approach and clear coffee table',()=>{
- assert.deepEqual([4,2,5,1,3,6].map(station),['A1','A2','A3','B1','B2','B3']);
+ assert.deepEqual(rows,[[4,2,5],[1,3,6]]);
  const rest=scenes.find(s=>s.kind==='rest');
- assert.deepEqual(rest.a,{x:413,y:1336});
+ assert.deepEqual(rest.a,seat(0));
  assert.ok(rest.end-rest.start>=6);
- assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['sit','rest','rise']);
+ assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['sit','rest','rise','sit','sit','sit','sit']);
  for(let t=0;t<duration;t+=1/60){
   const s=sample(t);
   if(!s.from)continue;
@@ -68,7 +71,7 @@ test('two distinct rows, open crossings, sofa approach and clear coffee table',(
   }
   if(s.y>1030)assert.ok(s.x<875);
   if(s.y>1140&&s.y<1310)assert.ok(s.x>545);
-  if(s.y>1310)assert.ok(s.x>407);
+  if(s.y>1310)assert.ok(s.y<=1354 && s.x>=181 && s.x<=610);
   if(s.kind==='carry'&&s.a.x!==s.b.x)assert.equal(Math.sign(s.b.x-s.a.x),s.face);
  }
 });
@@ -88,4 +91,25 @@ test('each physical copy crosses the reader once, before the test cycle and merg
  const tests=scenes.find(s=>s.stage===4&&s.kind==='work');
  assert.deepEqual(tests.locations,['inside','inside']);
  assert.ok(tests.start>=feeds[1].end&&tests.end<=chapters[5]);
+});
+
+test('free agents walk to distinct cushions and never idle at their desks',()=>{
+ for(const s of scenes){
+  const agents=assignments(s);
+  for(const a of agents){
+   const onBreak=s.seated.includes(a.place)||(!!s.rest&&s.from===a.place);
+   assert.equal(a.role==='Break',onBreak);
+   assert.notEqual(a.role,'Idle');
+   if(onBreak)assert.equal(a.model,null);
+   else assert.match(a.model,/^[AST]6\.[12]$/);
+  }
+  assert.equal(new Set(s.seated).size,s.seated.length);
+  assert.ok(countWriters({agents})<=5);
+  if(s.kind==='sit')assert.deepEqual(s.a,seat(s.seated.length));
+  if(s.kind==='work'){
+   const free=replay[s.stage].agents.filter(a=>a.role==='Idle').map(a=>a.place);
+   assert.deepEqual(new Set(s.seated),new Set(free));
+  }
+ }
+ assert.deepEqual(scenes.at(-1).seated,[5,3,6,2]);
 });

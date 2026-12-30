@@ -9,10 +9,10 @@
 </head>
 <body>
 <main>
-<header><h1>Crux Workshop</h1><span>Fictional replay</span></header>
+<header><h1>Crux Workshop</h1><b id="free"></b><span>Fictional replay</span></header>
 <div id="view" aria-label="Workshop floor">
-  <canvas width="1224" height="1480" role="img" aria-label="The six benches, cabinet, sofa and final gate"></canvas>
-  <button id="shelf" aria-label="Open the ready cabinet"></button>
+  <div id="world"><canvas width="1224" height="1480" role="img" aria-label="The six benches, cabinet, sofa and final gate"></canvas>
+  <button id="shelf" aria-label="Open the ready cabinet"></button></div>
 </div>
 <aside>
   <div class="message" aria-live="polite"><b>T-0165</b><strong id="verdict"></strong><span id="status"></span></div>
@@ -26,16 +26,22 @@
     <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="false">Follow</button>
   </div>
   <button id="cabinet"><b>Ready cabinet</b><span>3 tickets · 2 goals</span> ›</button>
+  <p class="legend">* Requested model · Tap a bench for details</p>
   <nav aria-label="Jump to a chapter"></nav>
   <div class="clips"><button id="sit">Sofa break</button><button id="feed">Gate intake</button></div>
   <section class="story"><h2 id="title"></h2><p id="note"></p></section>
   <details>
-    <summary>Six workstations · current assignments</summary>
+    <summary>Team and requested models</summary>
     <div id="list"></div>
     <p>* Requested model. All assignments and results are fictional.</p>
   </details>
 </aside>
 </main>
+<dialog id="assignment" aria-labelledby="person">
+  <form method="dialog"><button aria-label="Close assignment">×</button></form>
+  <small>Fictional assignment</small><h2 id="person"></h2>
+  <h3 id="task"></h3><p id="engine"></p>
+</dialog>
 <dialog id="drawers" aria-labelledby="heading">
   <form method="dialog"><button aria-label="Close cabinet">×</button></form>
   <small>Fictional replay</small>
