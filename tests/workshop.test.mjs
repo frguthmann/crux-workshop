@@ -454,7 +454,7 @@ class TestElement{
 }
 const liveNodes=new Map();
 const originalDocument=globalThis.document,originalFetch=globalThis.fetch,originalNow=Date.now;
-let now=Date.parse(observedAt), assignmentUpdates=0, board, observedCharacters, observedTelemetry, observedGit;
+let now=Date.parse(observedAt), assignmentUpdates=0, board, observedCharacters, observedTelemetry, observedGit, observedMaintenance;
 const liveForDom=separateModels.map(s=>s.id===5?noWriteWithoutTicket:s);
 function byClass(node,cls){
  if(node?.className===cls)return node;
@@ -467,7 +467,7 @@ try{
  };
  globalThis.fetch=async()=>({ok:true,json:async()=>JSON.stringify({...testLive,slots:liveForDom})});
  Date.now=()=>now;
- board=createLiveBoard({onChange:slots=>{assignmentUpdates++;observedCharacters=slots;},onBacklog(){},onOrchestrator(){},onDossiers(slots,gate,files,freshness,orchestrator,telemetry){observedTelemetry=telemetry;observedGit=automaticConsoleStates(telemetry,gate,freshness,orchestrator).git;}});
+ board=createLiveBoard({onChange:slots=>{assignmentUpdates++;observedCharacters=slots;},onBacklog(){},onOrchestrator(){},onMaintenance(v){observedMaintenance=v;},onDossiers(slots,gate,files,freshness,orchestrator,telemetry){observedTelemetry=telemetry;observedGit=automaticConsoleStates(telemetry,gate,freshness,orchestrator).git;}});
  board.set(true);
  await new Promise(setImmediate);
  const liveCard=i=>liveNodes.get('live-roster').children[i];
@@ -477,6 +477,12 @@ try{
  assert.equal(byClass(liveCard(5),'live-crux-model').textContent,'T6.1*');
  assert.equal(byClass(liveCard(5),'live-crux-model-description').textContent,'Model requested, not confirmed: T6.1');
  assert.equal(liveNodes.get('live-model-note').hidden,false);
+ assert.equal(observedMaintenance.kind,'unknown');
+ const maintenanceStateChange={version:1,phase:'drain',config:{enabled:true,gateMode:'shadow'}};
+ globalThis.fetch=async()=>({ok:true,json:async()=>JSON.stringify({...testLive,slots:liveForDom,maintenance:maintenanceStateChange})});
+ await board.refresh();
+ assert.equal(observedMaintenance.kind,'live');
+ assert.equal(observedMaintenance.snapshot.phase,'drain');
  const updatesWhileFresh=assignmentUpdates;
  now+=41*60_000;
  await board.refresh();
@@ -489,6 +495,7 @@ try{
  assert.equal(byClass(liveCard(5),'live-crux-status').textContent,'Last snapshot');
  assert.equal(byClass(liveCard(4),'live-crux-status').textContent,'Waiting');
  assert.equal(assignmentUpdates,updatesWhileFresh);
+ assert.equal(observedMaintenance.kind,'stale');
  globalThis.fetch=async()=>({ok:true,json:async()=>JSON.stringify({...testLive,observedAt:new Date(now).toISOString(),slots:trialSlots})});
  await board.refresh();
  assert.equal(liveNodes.get('live-roster').children.length,6);
@@ -553,3 +560,6 @@ assert.equal(liveView(validateLive(testLive),Date.parse(observedAt)+40*60_000+1)
 assert.equal(liveView(validateLive(testLive),Date.parse(observedAt)+120*60_000).expired,false);
 assert.equal(liveView(validateLive(testLive),Date.parse(observedAt)+120*60_000+1).expired,true);
 console.log('English and French producer labels; exact 40-minute freshness and 2-hour expiry boundaries preserved.');
+
+// Includes the optional read-only maintenance dashboard and publication boundary.
+await import('./maintenance-panel.test.mjs');
