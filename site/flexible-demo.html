@@ -13,8 +13,9 @@
   <span>Fictional replay</span>
 </header>
 <section class="player" aria-label="Workshop replay">
+  <div class="message" aria-live="polite"><b>T-0165</b><strong id="verdict"></strong><span id="status"></span></div>
   <div id="view" tabindex="0" aria-label="Workshop floor. Swipe to explore the room.">
-    <canvas width="1536" height="975" role="img" aria-label="Six Crux share the workshop. Follow the gold folders to the final gate."></canvas>
+    <canvas width="1536" height="1414" role="img" aria-label="Six Crux share the workshop. Follow the gold folders to the final gate."></canvas>
   </div>
   <div class="transport">
     <button id="play" disabled>Loading…</button>
@@ -22,13 +23,12 @@
     <button id="next" aria-label="Next chapter">›</button>
     <input id="seek" aria-label="Replay position" type="range" min="0" step="any" value="0">
     <time id="clock"></time>
-    <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option></select>
     <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="true">Room</button>
   </div>
 </section>
 <nav aria-label="Jump to a chapter"></nav>
 <section class="story" aria-live="polite">
-  <small id="status"></small>
   <h2 id="title"></h2>
   <p id="note"></p>
 </section>

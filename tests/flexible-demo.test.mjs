@@ -23,16 +23,17 @@ test('each courier walks home and neither copy changes desks without a delivery'
   if(s.kind==='work')continue;
   assert.deepEqual(s.a,feet[s.from-1]);
   feet[s.from-1]=s.b;
-  if(s.kind!=='walk')assert.equal(copies[s.copy],s.from);
+  if(s.kind==="feed")copies[s.copy]="inside";
+  if(["carry","lift","lower"].includes(s.kind))assert.equal(copies[s.copy],s.from);
   if(s.kind==='lift'||s.kind==='lower'){
    const d=dock(s.kind==='lift'?s.from:s.to,s.copy);
    assert.ok(Math.abs(s.a.x+44*scale*s.face-d.x)<.001);
    assert.ok(Math.abs(s.a.y-31*scale-d.y)<.001);
    if(s.kind==='lower')copies[s.copy]=s.to;
   }
-  if(Math.abs(s.a.x-s.b.x)>150)assert.equal(s.a.y,aisle);
+  if(!s.rest&&Math.abs(s.a.x-s.b.x)>176)assert.ok([aisle(1),aisle(2)].includes(s.a.y));
  }
- assert.deepEqual(copies,['gate','gate']);
+ assert.deepEqual(copies,["inside","inside"]);
  feet.forEach((f,i)=>assert.deepEqual(f,home(i+1)));
 });
 test('sample at 60 Hz to check clearance and continuous feet',()=>{
@@ -44,7 +45,7 @@ test('sample at 60 Hz to check clearance and continuous feet',()=>{
   const p=last[s.from-1];
   assert.ok(Math.hypot(p.x-s.x,p.y-s.y)<4);
   last[s.from-1]=s;
-  assert.ok(s.y<=525 && s.x>=80 && s.x<1450);
+  assert.ok(s.y<=1250 && s.x>=80 && s.x<1450);
   last.forEach((other,i)=>{
    if(i!==s.from-1)assert.ok(Math.hypot(other.x-s.x,other.y-s.y)>64);
   });
