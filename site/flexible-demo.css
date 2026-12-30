@@ -46,3 +46,15 @@ summary{cursor:pointer}
  .transport{justify-content:space-between}
  input{flex-basis:calc(100% - 112px)}
 }
+#view.overview canvas{width:100%}
+@media(orientation:landscape) and (max-height:520px){
+ main{width:100%;padding-top:0}
+ header{height:36px;margin:0 10px}
+ h1{font-size:18px}
+ #view{max-height:calc(100svh - 96px)}
+ .transport{padding:5px 8px;flex-wrap:nowrap}
+ input,time{order:0}
+ input{flex:1}
+ #camera{display:none}
+}
+#prev,#next{font:700 23px system-ui;min-width:40px;line-height:1}

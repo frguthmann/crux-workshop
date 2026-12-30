@@ -18,12 +18,12 @@
   </div>
   <div class="transport">
     <button id="play" disabled>Loading…</button>
-    <button id="prev" aria-label="Previous chapter">|◀︎</button>
-    <button id="next" aria-label="Next chapter">▶︎|</button>
-    <input id="seek" aria-label="Replay position" type="range" min="0" step=".01" value="0">
+    <button id="prev" aria-label="Previous chapter">‹</button>
+    <button id="next" aria-label="Next chapter">›</button>
+    <input id="seek" aria-label="Replay position" type="range" min="0" step="any" value="0">
     <time id="clock"></time>
     <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
-    <button id="camera" aria-pressed="true">Follow</button>
+    <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="true">Room</button>
   </div>
 </section>
 <nav aria-label="Jump to a chapter"></nav>

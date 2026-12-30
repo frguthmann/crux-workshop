@@ -1,3 +1,4 @@
+import {atlas,cel,folder,art,files} from './flexible-assets.mjs';
 import {replay,target} from './flexible-demo-model.mjs';
 import {scale,home,center,dock,edge,sample,duration,chapters} from './flexible-motion.mjs';
 import {cruxCharacters} from './crux-characters.mjs';
@@ -8,18 +9,10 @@ const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
 const assets={};
 const load=async path=>{
   const img=new Image();
-  img.src='./'+path;
+  img.src=globalThis.workshopArt?.[path]??'./'+path;
   await img.decode();
   assets[path]=img;
 };
-const poses=['stand','walk-0','walk-1','walk-2','walk-3','write-0','write-1',
-  'build-0','build-1','review-0','review-1','sit-0','sit-1','sit-2','sit-3'];
-const atlas=(n,face)=>'actors/v7-handoff-a'+n+'-0-'+(face<0?'l':'r')+'.webp';
-const cel=(n,pose)=>'actors/v5-a'+n+'-'+pose+'.png';
-const folder='actors/v7-handoff-prop-0.png';
-const art='atelier-flex-demo.webp';
-const files=[art,folder,...cruxCharacters.flatMap((_,i)=>poses.map(p=>cel(i,p))),
-  atlas(1,1),atlas(1,-1),atlas(3,-1),atlas(4,-1),atlas(0,1),atlas(5,1)];
 const gold='#ffcf74',mint='#76f6d2',ice='#a9c7ff';
 const colors={'Spec review':'#d6a8ff','Rules review':'#ffb3ca',Planning:mint,
   Implementing:ice,Fixing:gold,Idle:'#acaccb',Delivering:gold,Returning:gold};
@@ -172,11 +165,15 @@ function scene(s,time,agents){
   const testing=s.stage===4&&s.kind==='work',done=s.stage===5;
   const gate=done?'Passed':testing?'Testing':'Waiting';
   label('FINAL GATE',1365,550,18,mint);
+  for(let i=0;i<2;i++){
+    const received=s.locations[i]==='gate';
+    box(ctx,1327+52*i,edge+31,25,4,2,received?mint:'#404566');
+  }
   label(gate,1365,571,16,'#eeeaff');
   const count=agents.filter(a=>['Implementing','Fixing'].includes(a.role)).length;
   label('● JARVIS',585,716,23,mint,'left');
   label(count+' / 5 writers',988,716,20,ice,'right');
-  label(replay[s.stage].title,585,756,24,'#edf0ff','left');
+  label(replay[s.stage].title,585,756,22,'#edf0ff','left');
   label(caption(s),585,792,19,gold,'left');
   label('FINAL GATE',1083,716,22,ice,'left');
   label(gate,1393,716,21,done?mint:gold,'right');
@@ -201,6 +198,7 @@ let time=0,playing=false,following=true,previous='',last=0;
 const view=$('view');
 const buttons=titles.map((title,i)=>{
   const b=document.createElement('button');
+  b.disabled=true;
   b.textContent=(i+1)+'  '+title;
   b.onclick=()=>jump(chapters[i]);
   document.querySelector('nav').append(b);
@@ -214,7 +212,7 @@ function render(){
   if(following){
     const focus=s.x??[center(2),center(4.5),center(2),center(3.5),1330,1330][s.stage];
     const dest=focus*canvas.clientWidth/1536-view.clientWidth/2;
-    view.scrollLeft+=Math.round((dest-view.scrollLeft)*(playing?.12:1));
+    view.scrollLeft+=Math.round((dest-view.scrollLeft)*(playing ? .12 : 1));
   }
   const key=s.start;
   if(previous===key)return;
@@ -235,13 +233,13 @@ function render(){
   }));
 }
 function jump(t){
-  time=t;
+  time=duration-t<.001?duration:t;
   render();
   if(!playing)setPlaying(false);
 }
 function tick(now){
   if(!playing)return;
-  time=Math.min(duration,time+Math.min(.08,(now-last)/1000)*Number($('speed').value));
+  time=Math.min(duration,time+Math.max(0,Math.min(.08,(now-last)/1000))*Number($('speed').value));
   last=now;render();
   if(time===duration)setPlaying(false);
   else handle=requestAnimationFrame(tick);
@@ -252,9 +250,11 @@ function setPlaying(on){
   if(on&&!playing){last=performance.now();handle=requestAnimationFrame(tick);}
   if(!on)cancelAnimationFrame(handle);
   playing=on;
-  $('play').textContent=on?'Ⅱ Pause':time===duration?'↻ Replay':'▶︎ Play';
+  $('play').textContent=on?'Pause':time===duration?'↻ Replay':'Play';
 }
-function camera(on){
+function camera(on,overview=false){
+  view.classList.toggle('overview',overview);
+  $('camera').textContent=on?'Room':'Follow';
   following=on;
   $('camera').setAttribute('aria-pressed',on);
   if(on)render();
@@ -262,17 +262,21 @@ function camera(on){
 async function start(){
   await Promise.all(files.map(load));
   furnish();
+  buttons.forEach(b=>b.disabled=false);
   $('play').disabled=false;
   $('play').onclick=()=>setPlaying(!playing);
   $('prev').onclick=()=>jump(chapters[sample(time).stage-1]);
   $('next').onclick=()=>jump(chapters[sample(time).stage+1]);
   $('seek').max=duration;
   $('seek').oninput=()=>jump(Number($('seek').value));
-  $('camera').onclick=()=>camera(!following);
-  view.onpointerdown=()=>camera(false);
+  $('camera').onclick=()=>camera(!following,following);
+  view.onpointerdown=()=>{if(following)camera(false)};
   view.onwheel=e=>{if(e.deltaX)camera(false)};
-  window.onresize=render;
-  render();
+  window.onresize=()=>{
+    render();
+    view.scrollTop=canvas.clientHeight*.46-view.clientHeight/2;
+  };
+  window.onresize();
   setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 start().catch(e=>{ $('play').textContent='Unavailable';$('note').textContent='Could not load the workshop artwork. Reload to retry.';console.error(e); });
