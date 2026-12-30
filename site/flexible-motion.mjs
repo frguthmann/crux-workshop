@@ -24,7 +24,7 @@ function reach(d,face){
 
 export const scenes=[];
 let clock=0;
-const locations=[],seated=[2],ready=[...readyTickets];
+const locations=[],seated=[2];
 let dispatch=null;
 const jobs=Object.fromEntries([1,2,3,4,5,6].map(p=>[p,
   [2,6].includes(p)?{id:null,state:'empty'}:{id:'T-0'+(170+p),state:'active'}
@@ -33,13 +33,56 @@ function available(p){
   return jobs[p].state!=='active'&&!seated.includes(p)&&
     !Object.keys(planners).some(id=>planners[id]===p&&custody[id]==='desk');
 }
-export const cabinet=Object.freeze({x:370,y:240});
+// Fixed addresses keep neighbours still when a folder is removed.
+// Two rows on display, then as many three-pocket drawers as needed.
+export const columns=3, rackSize=2*columns;
+export const drawerOf=index=>Math.max(0,Math.floor(index/columns)-1);
+export const cabinetSlot=index=>({
+  x:146+(index%columns)*136,
+  y:index<rackSize?108+Math.floor(index/columns)*55:240
+});
+export function createCabinet(initial=[]){
+  const slots=[...initial];
+  if(new Set(slots).size!==slots.length)throw Error('Duplicate ready ticket');
+  return {
+    snapshot:()=>slots.slice(),
+    vacancy(){
+      const empty=slots.indexOf(null);
+      return empty<0?slots.length:empty;
+    },
+    locate(id){
+      const index=slots.indexOf(id);
+      if(index<0)throw Error('Missing ready ticket '+id);
+      return index;
+    },
+    deposit(id){
+      if(slots.includes(id))throw Error('Already stored '+id);
+      slots[this.vacancy()]=id;
+    },
+    take(id){slots[this.locate(id)]=null;}
+  };
+}
+const cabinet=createCabinet(readyTickets);
+let drawer=0;
+function showDrawer(stage,order,next){
+  if(drawer===next)return;
+  if(drawer){
+    cue(.9,{stage,order,kind:'drawer',opening:false});
+    drawer=0;
+  }
+  if(next){
+    drawer=next;
+    cue(.9,{stage,order,kind:'drawer',opening:true});
+  }
+}
+
 export const outlet=Object.freeze({x:612,y:244});
 const custody=Object.fromEntries(Object.keys(goals).map(id=>[id,'ready']));
 export const waiting=s=>Object.keys(goals).filter(id=>['ready','tray'].includes(s.goals[id]));
 export const seat=index=>({x:181+index*105,y:1354});
 function cue(seconds,data){
-  scenes.push({...data,dispatch,ready:[...ready],jobs:{...jobs},goals:{...custody},locations:[...locations],seated:[...seated],start:clock,end:clock+seconds});
+  const slots=cabinet.snapshot();
+  scenes.push({...data,dispatch,drawer,slots,ready:slots.filter(Boolean),jobs:{...jobs},goals:{...custody},locations:[...locations],seated:[...seated],start:clock,end:clock+seconds});
   clock+=seconds;
 }
 function rack(stage,from){
@@ -171,15 +214,17 @@ function recall(stage,from,order){
 }
 // The printer, cabinet tray and both grips use the same physical sheet.
 // The transfer record is replaced at each boundary, never mutated in place.
-function dispatchPlan(stage,goal,order,to){
+function dispatchPlan(stage,goal,order){
   const from=planners[goal];
   collect(stage,goal);
   cue(5,{stage,kind:'plan',file:goal});
   custody[goal]='filed';
   cue(2,{stage,kind:'print',printer:from,source:goal,order});
   dispatch={id:order,at:'printer',from};
-  const face=Math.sign(cabinet.x-dock(from,0).x);
-  const start=grip(from,0,face),slot=reach(cabinet,face);
+  const index=cabinet.vacancy(),destination=cabinetSlot(index);
+  showDrawer(stage,order,drawerOf(index));
+  const face=Math.sign(destination.x-dock(from,0).x);
+  const start=grip(from,0,face),slot=reach(destination,face);
   const sender=route({stage,from,face,order});
   sender.walk(start);
   sender.hold('liftOrder',1);
@@ -192,8 +237,8 @@ function dispatchPlan(stage,goal,order,to){
   sender.walk({...slot,y:aisle(2)},true);
   sender.walk(slot,true);
   sender.hold('deposit',1.2);
-  dispatch={...dispatch,at:'cabinet'};
-  ready.push(order);
+  cabinet.deposit(order);
+  dispatch=null;
   sender.walk({...slot,y:aisle(2)});
   if(row(from)){
     sender.walk({x:812,y:aisle(2)});
@@ -201,16 +246,21 @@ function dispatchPlan(stage,goal,order,to){
   }
   sender.walk({...home(from),y:aisle(from)});
   sender.walk(home(from));
+}
 
+// Select the actual stored ID independently of print order or planner.
+function implement(stage,order,to){
+  const index=cabinet.locate(order);
+  showDrawer(stage,order,drawerOf(index));
   const origin=recall(stage,to,order);
-  if(!available(to)||ready.at(-1)!==order)throw Error('Cannot collect '+order);
-  const pickup=reach(cabinet,1),finish=grip(to,0,1);
+  if(!available(to)||locations.includes(to))throw Error('Cannot collect '+order);
+  const pickup=reach(cabinetSlot(index),1),finish=grip(to,0,1);
   const recipient=route({stage,from:to,origin,face:1,order,collecting:true});
   recipient.walk({...pickup,y:aisle(2)});
   recipient.walk(pickup);
   recipient.hold('pickup',1.2);
-  ready.pop();
-  dispatch={...dispatch,at:'recipient',to};
+  cabinet.take(order);
+  dispatch={id:order,at:'recipient',to};
   recipient.walk({...pickup,y:aisle(2)},true);
   if(row(to)){
     recipient.walk({x:812,y:aisle(2)},true);
@@ -222,10 +272,15 @@ function dispatchPlan(stage,goal,order,to){
   jobs[to]={id:order,state:'active'};
   dispatch=null;
   recipient.walk(home(to));
+  if(drawer&&!cabinet.snapshot().some((id,i)=>id&&drawerOf(i)===drawer)){
+    showDrawer(stage,order,0);
+  }
 }
 
 // Schedule only physical operations. No future assignment is stored in a rack.
-dispatchPlan(0,'G-11',target,2);
+dispatchPlan(0,'G-11',target);
+dispatchPlan(0,'G-12','T-0176');
+implement(0,target,2);
 lounge(0,6);
 cue(6,{stage:0,kind:'work'});
 // The original stays on Cobalt's worktop as the rules copy prints behind it.
@@ -235,12 +290,11 @@ locations.push(2,2);
 cue(2.5,{stage:1,kind:'queue'});
 rack(1,4);
 rack(1,5);
+implement(1,'T-0176',6);
 replay[1].moves.forEach((move,copy)=>deliver(1,move,copy));
 cue(6,{stage:1,kind:'work'});
 recall(2,2);
 deliver(2,replay[2].moves[0],0);
-dispatchPlan(2,'G-12','T-0176',6);
-lounge(2,4);
 deliver(2,replay[2].moves[1],1);
 cue(6,{stage:2,kind:'work'});
 cue(2.5,{stage:3,kind:'queue'});

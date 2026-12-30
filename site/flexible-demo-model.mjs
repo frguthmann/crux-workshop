@@ -10,11 +10,11 @@ export const goals=Object.freeze({
   'G-12':'Make hover selection easier to follow',
   'G-13':'Explain gate results at a glance'
 });
-export const planners=Object.freeze({'G-11':6,'G-12':4,'G-13':1});
+export const planners=Object.freeze({'G-11':6,'G-12':6,'G-13':1});
 const stages=[
   {
     title:'From plan to build',
-    note:'Mint turns a goal into a ticket. Cobalt collects the folder from the ready cabinet before starting work.',
+    note:'Mint files two tickets before the first pickup. Cobalt takes T-0165 while T-0176 stays in its own drawer slot.',
     gate:'Idle',moves:[]
   },{
     title:'Independent reviews',
@@ -22,7 +22,7 @@ const stages=[
     gate:'Idle',moves:[{from:2,to:4},{from:2,to:5}]
   },{
     title:'One missing case',
-    note:'Peach requests a fix, then plans G-12. Mint collects the new ticket while Sand finishes the rules check.',
+    note:'Peach requests a fix. Both review copies return to Cobalt while Mint works on T-0176.',
     gate:'Idle',moves:[{from:4,to:2},{from:5,to:2}],verdict:'Spec changes requested · Rules passed'
   },{
     title:'A fresh pair of eyes',
@@ -52,10 +52,10 @@ export function assignments(s){
     if(acting&&s.rack)return make(p,'Filing',job.id);
     if(s.kind==='duplicate'&&p===2)return make(p,'Copying',target);
     if(job.state==='active')return make(p,'Implementing',job.id);
-    if(s.printer===p)return make(p,'Printing',null,'A6.2');
+    if(s.printer===p||s.dispatch?.at==='printer'&&s.dispatch.from===p&&!acting)return make(p,'Printing',null,'A6.2');
     if(acting&&s.order){
-      if(s.collecting&&s.dispatch?.at==='cabinet')return make(p,'Collecting');
-      if(s.dispatch?.at==='cabinet')return make(p,'Returning',null,'A6.2');
+      if(s.collecting&&s.ready.includes(s.order))return make(p,'Collecting');
+      if(s.ready.includes(s.order))return make(p,'Returning',null,'A6.2');
       return make(p,s.collecting?'Carrying':'Delivering',s.order,s.collecting?models[i]:'A6.2');
     }
     const plan=Object.keys(planners).find(id=>planners[id]===p&&s.goals[id]==='desk');

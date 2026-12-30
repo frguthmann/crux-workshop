@@ -72,9 +72,9 @@ import {center,edge,intake,rows} from '../site/flexible-motion.mjs';
 test('two distinct rows, open crossings, sofa approach and clear coffee table',()=>{
  assert.deepEqual(rows,[[4,2,5],[1,3,6]]);
  const rest=scenes.find(s=>s.stage===1&&s.kind==='work');
- assert.deepEqual(rest.seated,[6,2]);
+ assert.deepEqual(rest.seated,[2]);
  assert.ok(rest.end-rest.start>=6);
- assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['rise','sit','sit','rise','rise','sit','sit','sit','sit']);
+ assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['rise','sit','rise','sit','rise','sit','sit','sit','sit']);
  for(let t=0;t<duration;t+=1/60){
   const s=sample(t);
   if(!s.from)continue;
@@ -120,7 +120,7 @@ test('free agents walk to distinct cushions and never idle at their desks',()=>{
   assert.ok(countWriters({agents})<=5);
   if(s.kind==='sit')assert.deepEqual(s.a,seat(s.seated.length));
   if(s.kind==='work'){
-   const free=[[6],[6,2],[4,5],[4,5,2],[4,5,2,6],[4,5,2,6]][s.stage];
+   const free=[[6],[2],[4,5],[4,5,2],[4,5,2,6],[4,5,2,6]][s.stage];
    assert.deepEqual(new Set(s.seated),new Set(free));
   }
  }
@@ -162,7 +162,7 @@ import {outlet,waiting} from '../site/flexible-motion.mjs';
 test('every planning job comes from the dispenser, travels in hand and lands before work',()=>{
  const ids=Object.keys(goals);
  assert.deepEqual(scenes.filter(s=>s.kind==='issue').map(s=>s.goal),ids);
- assert.deepEqual(scenes.filter(s=>s.kind==='take').map(s=>s.from),[6,4,1]);
+ assert.deepEqual(scenes.filter(s=>s.kind==='take').map(s=>s.from),[6,6,1]);
  assert.deepEqual(waiting(scenes[0]),ids);
  assert.deepEqual(waiting(scenes.at(-1)),[]);
  for(const id of ids){
@@ -253,7 +253,7 @@ test('Mauve works uninterrupted and the spec verdict calls Cobalt back for the f
    assert.ok(!s.locations.includes(a.place));
    assert.notEqual(s.jobs[a.place].state,'active');
   }
-  if(s.stage===1&&s.rest){
+  if(s.stage===1&&s.rest&&!s.order){
    assert.equal(s.from,2);
    assert.deepEqual(s.locations,[4,5]);
   }
@@ -272,8 +272,8 @@ test('Mauve works uninterrupted and the spec verdict calls Cobalt back for the f
  }
 });
 
-import {cabinet} from '../site/flexible-motion.mjs';
-for(const [goal,id,from,to] of [['G-11',target,6,2],['G-12','T-0176',4,6]]){
+import {cabinetSlot,createCabinet,drawerOf,rackSize} from '../site/flexible-motion.mjs';
+for(const [goal,id,from,to] of [['G-11',target,6,2],['G-12','T-0176',6,6]]){
  test(goal+' produces exactly one physical '+id+' via the ready cabinet',()=>{
   const steps=scenes.filter(s=>s.order===id&&['print','liftOrder','deposit','pickup','deliver'].includes(s.kind));
   assert.deepEqual(steps.map(s=>s.kind),['print','liftOrder','deposit','pickup','deliver']);
@@ -283,6 +283,7 @@ for(const [goal,id,from,to] of [['G-11',target,6,2],['G-12','T-0176',4,6]]){
   assert.equal(print.goals[goal],'filed');
   assert.equal(print.start,scenes.find(s=>s.file===goal).end);
   assert.deepEqual([lift.from,deposit.from,pickup.from,deliver.from],[from,from,to,to]);
+  const cabinet=cabinetSlot(pickup.slots.indexOf(id));
   for(const [s,d] of [[lift,dock(from,0)],[deposit,cabinet],[pickup,cabinet],[deliver,dock(to,0)]]){
    assert.ok(Math.abs(s.a.x+44*scale*s.face-d.x)<.001);
    assert.ok(Math.abs(s.a.y-31*scale-d.y)<.001);
@@ -296,11 +297,16 @@ for(const [goal,id,from,to] of [['G-11',target,6,2],['G-12','T-0176',4,6]]){
     assert.ok(!agents.some(a=>a.ticket===id&&['Implementing','Fixing','Spec review','Rules review'].includes(a.role)));
     if(id===target)assert.deepEqual(s.locations,[]);
    }
-   if(t<pickup.end)assert.notEqual(agents[to-1].ticket,id);
+   if(t<pickup.end&&(from!==to||t>=deposit.end))assert.notEqual(agents[to-1].ticket,id);
    if(t>=print.end&&t<deliver.end){
     const at=t<lift.end?'printer':t<deposit.end?'sender':t<pickup.end?'cabinet':'recipient';
-    assert.equal(s.dispatch.id,id);
-    assert.equal(s.dispatch.at,at);
+    if(at==='cabinet'){
+     assert.equal(s.slots[pickup.slots.indexOf(id)],id);
+     assert.notEqual(s.dispatch?.id,id);
+    }else{
+     assert.equal(s.dispatch.id,id);
+     assert.equal(s.dispatch.at,at);
+    }
     if(at==='sender'||at==='recipient'){
      assert.equal(s.from,at==='sender'?from:to);
      assert.ok(['carry','deposit','deliver'].includes(s.kind));
@@ -314,8 +320,10 @@ test('seeking in either direction restores the full inventory and crew',()=>{
  const snapshots=scenes.map(s=>structuredClone(sample((s.start+s.end)/2)));
  for(const s of [...snapshots].reverse().concat(snapshots)){
   assert.deepEqual(sample((s.start+s.end)/2),s);
-  assert.deepEqual(s.ready,s.dispatch?.at==='cabinet'?[...readyTickets,s.dispatch.id]:readyTickets);
-  if(s.kind==='rise'&&s.order)assert.equal(s.dispatch.at,'cabinet');
+  assert.deepEqual(s.ready,s.slots.filter(Boolean));
+  assert.deepEqual(s.slots.slice(0,rackSize),readyTickets);
+  assert.equal(new Set(s.ready).size,s.ready.length);
+  if(s.kind==='rise'&&s.order)assert.ok(s.ready.includes(s.order));
   for(const a of assignments(s)){
    if(a.role.includes('review'))assert.equal(s.locations[a.role==='Spec review'?0:1],a.place);
   }
@@ -344,4 +352,32 @@ test('the delivered originals stay on their worktops until copying or filing',()
    assert.equal(s.locations.length,s.start>=duplicate[0].end?2:0);
   }
  }
+});
+test('Mint fills two pockets before pickup and the second stays put through the first build',()=>{
+ const changes=scenes.filter((s,i)=>!i||scenes[i-1].ready.length!==s.ready.length);
+ assert.deepEqual(changes.map(s=>s.ready.length),[6,7,8,7,6]);
+ assert.deepEqual(scenes.filter(s=>s.kind==='deposit').map(s=>s.from),[6,6]);
+ const [first,second]=scenes.filter(s=>s.kind==='pickup');
+ assert.deepEqual(first.slots,[...readyTickets,target,'T-0176']);
+ assert.deepEqual(second.slots,[...readyTickets,null,'T-0176']);
+ assert.deepEqual(scenes.filter(s=>s.kind==='drawer').map(s=>s.opening),[true,false]);
+ for(const s of scenes){
+  if(s.ready.length>6)assert.equal(s.drawer,1);
+  if(s.start>=first.end&&s.start<second.end)assert.equal(s.slots[7],'T-0176');
+ }
+});
+test('shared storage reuses empty pockets and preserves IDs across drawer boundaries',()=>{
+ const store=createCabinet(readyTickets);
+ for(const id of ['a','b','c','d'])store.deposit(id);
+ const full=store.snapshot();
+ assert.equal(drawerOf(store.locate('d')),2);
+ assert.throws(()=>store.deposit('b'));
+ store.take('b');
+ assert.throws(()=>store.take('b'));
+ store.deposit('e');
+ assert.deepEqual(store.snapshot(),[...readyTickets,'a','e','c','d']);
+ store.take(readyTickets[0]);
+ store.deposit('f');
+ assert.equal(store.locate('f'),0);
+ assert.deepEqual(full,[...readyTickets,'a','b','c','d']);
 });

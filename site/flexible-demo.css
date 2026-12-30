@@ -14,7 +14,7 @@ canvas{display:block;width:100%;height:auto}
 #world{position:relative;width:100%}
 #view.tracking #world{width:160%}
 #shelf,.inspect{position:absolute;background:transparent;border:none;height:18%;width:24.7%;box-shadow:none}
-#shelf{left:19.5%;width:21.5%;height:16%;top:2.5%}
+#shelf{left:4.5%;width:37%;height:17.5%;top:1.5%}
 #shelf:hover,#shelf:focus-visible,.inspect:hover,.inspect:focus-visible{outline:2px solid #ffdb8d9c;background:#ffd97f08}
 aside{min-width:0;display:grid;gap:11px}
 .console{border:1px solid #555e81;border-radius:15px;overflow:hidden;background:#161d33;box-shadow:0 6px 18px #090a1f40}
@@ -181,3 +181,6 @@ li b{color:var(--gold);font-family:monospace}
 #stored a{color:var(--mint);border-color:#3a7169;background:#203438}
 #list small{grid-column:2/4;font:600 12px system-ui;letter-spacing:0;text-transform:none;color:#b1d6ee}
 #list small:empty{display:none}
+
+#ready a span{display:block;color:var(--mint);font:600 12px system-ui;margin-bottom:3px}
+#ready a{padding:7px 12px}

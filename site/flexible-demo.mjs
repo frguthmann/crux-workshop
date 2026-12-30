@@ -1,6 +1,6 @@
 import {atlas,cel,art,files} from './flexible-assets.mjs';
 import {replay,target,names,assignments,ticketSource,goals,planners} from './flexible-demo-model.mjs';
-import {scale,home,scenes,seat,center,dock,edge,intake,sample,duration,chapters,outlet,cabinet,waiting} from './flexible-motion.mjs';
+import {scale,home,scenes,seat,center,dock,edge,intake,sample,duration,chapters,outlet,cabinetSlot,drawerOf,columns,rackSize,waiting} from './flexible-motion.mjs';
 import {cruxCharacters} from './crux-characters.mjs';
 import {HANDOFF_ART} from './handoff-art.mjs';
 
@@ -262,22 +262,14 @@ function furnish(){
   }
   // Wall-mounted service monitor and metal ticket cabinet.
   c.save();c.translate(0,-18);
-  for(const x of [242,725]){
-    bevel(c,x,56,257,153);
-    pool(c,x+127,153,138,84,x===725?'#4edbc725':'#7ba1cf29');
-  }
+  bevel(c,725,56,257,153);
+  pool(c,852,153,138,84,'#4edbc725');
   c.restore();
-  for(const x of [198,1028]){
+  {
+    const x=1028;
     piece(c,[411,43,76,82],[x-33,24,66,79],
       [414,106,424,79,437,67,437,50,454,46,463,67,480,105,463,120,437,120]);
     cone(c,x,87,74,164);
-  }
-  for(const [y,color] of [[86,'#ffd56d'],[130,'#8de6ca']]){
-    box(c,256,y,229,40,3,'#334660','#7085a8',2);
-    for(let j=0;j<(y===86?3:2);j++){
-      box(c,263+12*j,y+6,25,24,2,color,'#25243b');
-      box(c,266+12*j,y+11,19,3,1,'#fcf2ce');
-    }
   }
 }
 function sprite(i,pose,x,y,face=1,k=scale){
@@ -391,18 +383,35 @@ function buildRack(a,s,y){
   paper(cx,py,job.id,-.12*(1-lift));
 }
 
-function readyTray(s){
-  const {x,y}=cabinet;
-  const full=s.dispatch?.at==='cabinet';
-  pool(ctx,x,y+18,100,24,'#0f142da8');
-  for(const dx of [-60,44])box(ctx,x+dx,182,16,66,3,'#7782ad','#171933',3);
-  bevel(ctx,x-87,y-33,174,65);
-  box(ctx,x-64,y-18,128,40,5,'#2d3856','#12172d',3);
-  for(const dx of [-76,67]){
-    box(ctx,x+dx,y-14,8,27,3,full?mint:gold);
-    if(full)glow(ctx,x+dx,y,36,'#74f3c94a');
+function readyCabinet(s){
+  function pocket(index){
+    const {x,y}=cabinetSlot(index),id=s.slots[index];
+    box(ctx,x-64,y-25,128,50,5,'#354467','#12172d',3);
+    box(ctx,x-58,y-20,116,38,4,'#1c2943');
+    if(id&&!(s.kind==='pickup'&&id===s.order))paper(x,y,id);
+    for(const dx of [-63,58])box(ctx,x+dx,y-12,5,24,2,id?mint:'#7585a9');
+    box(ctx,x-58,y+21,116,4,2,'#8293b7');
   }
-  if(full&&s.kind!=='pickup')paper(x,y,s.dispatch.id);
+
+  // Draw the sliding pockets behind the fixed face of the rack.
+  const t=s.kind==='drawer'?(s.opening?s.t:1-s.t):Number(!!s.drawer);
+  const travel=76*t*t*(3-2*t);
+  ctx.save();
+  ctx.translate(0,travel-76);
+  bevel(ctx,65,194,434,86);
+  if(s.drawer){
+    const first=rackSize+(s.drawer-1)*columns;
+    for(let i=0;i<columns;i++)pocket(first+i);
+  }
+  box(ctx,232,268,100,9,4,'#c7d4ef','#273154',2);
+  ctx.restore();
+
+  bevel(ctx,56,22,452,181);
+  const overflow=s.slots.slice(rackSize).filter(Boolean).length;
+  label('READY '+s.ready.length,161,68,33,gold);
+  box(ctx,252,40,234,37,6,'#293a54','#536784');
+  label(overflow?overflow+' in drawers':goalCount(s),369,67,26,mint);
+  for(let i=0;i<rackSize;i++)pocket(i);
 }
 function printer(place,s){
   const d=dock(place,0),copy=s.kind==='duplicate';
@@ -612,7 +621,7 @@ function scene(s,time,agents){
   }
   ctx.globalAlpha=1;
   dispenser(s,time);
-  readyTray(s);
+  readyCabinet(s);
   monitors(s,agents);
   agents.forEach(a=>{
     const x=center(a.place),y=edge(a.place);
@@ -690,9 +699,6 @@ function scene(s,time,agents){
 function monitors(s,agents){
   const count=agents.filter(a=>['Implementing','Fixing'].includes(a.role)).length;
   ctx.save();ctx.translate(0,-18);
-  label('READY',370,94,30,'#deecff');
-  label(s.ready.length+' tickets',402,134,29,'#ffe2a0');
-  label(goalCount(s),402,178,29,mint);
   label('● JARVIS',854,100,30,mint);
   label(count+' / 5 writers',854,139,26,ice);
   label(s.stage===2?'SPEC FAILED':s.stage>=4?'BOTH PASSED':titles[s.stage].toUpperCase(),
@@ -707,6 +713,7 @@ function goalCount(s){
 }
 function caption(s){
   const who=names[s.from-1];
+  if(s.kind==='drawer')return 'Overflow drawer '+(s.opening?'opens':'closes');
   if(s.kind==='queue')return 'Waiting for both builds to finish';
   if(s.kind==='plan')return names[planners[s.file]-1]+' completes '+s.file;
   if(s.kind==='print')return names[s.printer-1]+' prints '+s.order+' for '+s.source;
@@ -717,9 +724,11 @@ function caption(s){
     if(s.kind==='pickup')return who+' collects '+s.order;
     if(s.kind==='deliver')return who+' sets down '+s.order;
     if(s.kind==='carry')return who+' carries it to the '+(s.collecting?'bench':'cabinet');
+    if(s.ready.includes(s.order)){
+      if(s.returning||s.collecting)return who+' heads to the cabinet';
+      return who+' returns to the bench';
+    }
     if(!s.dispatch)return who+' starts '+s.order;
-    if(s.returning||s.collecting)return who+' heads to the cabinet';
-    if(s.dispatch.at==='cabinet')return who+' returns to the bench';
     return who+' approaches the printer';
   }
   if(s.rack){
@@ -756,8 +765,8 @@ function verdict(s){
   if(s.kind==='duplicate')return 'Copying';
   if(s.order){
     if(s.kind==='print')return 'Printing';
+    if(s.kind==='drawer'||s.ready.includes(s.order))return s.ready.length+' ready';
     if(!s.dispatch)return 'Building';
-    if(s.dispatch.at==='cabinet')return s.ready.length+' ready';
     return s.collecting?'To worktop':'To cabinet';
   }
   if((s.stage===1||s.stage===3)&&s.locations.every(place=>place===2))return 'Awaiting review';
@@ -804,7 +813,7 @@ function render(){
   $('seek').value=time;
   $('clock').textContent=clock(time)+' / '+clock(duration);
   if(following){
-    const focus=s.printer?home(s.printer):s.kind==='plan'?home(planners[s.file]):s.kind==='feed'?{x:815,y:1180}:s.from?{x:s.x,y:s.y-28}:
+    const focus=s.kind==='drawer'?cabinetSlot(7):s.printer?home(s.printer):s.kind==='plan'?home(planners[s.file]):s.kind==='feed'?{x:815,y:1180}:s.from?{x:s.x,y:s.y-28}:
       s.stage>=4?{x:830,y:1180}:home(s.stage===3?3:2);
     const k=canvas.clientWidth/canvas.width;
     const pan=playing ? .20 : 1;
@@ -823,8 +832,8 @@ function render(){
   const plan=s.goal??(s.kind==='plan'?s.file:null);
   $('title').textContent=plan?'Planning · '+plan:s.order?'Ready cabinet · '+s.order:stage.title;
   $('note').textContent=plan?goals[plan]:s.order?
-    (s.order===target?'Mint plans G-11 for Cobalt.':'Peach plans G-12 for Mint.')+
-    ' Work starts once the printed folder reaches the worktop.':stage.note;
+    (s.ready.length>rackSize+1?'Both folders are ready. Cobalt takes T-0165 first. T-0176 stays in its own slot.':
+    'Mint plans both tickets. Each stays in the cabinet until a writer collects it.'):stage.note;
   const subject=subjectOf(s);
   $('subject').textContent=subject;
   $('subject').setAttribute('aria-label','Inspect '+subject);
@@ -833,7 +842,13 @@ function render(){
   $('inventory').textContent='Ready tickets · '+s.ready.length;
   $('ready').replaceChildren(...s.ready.map(id=>{
     const source=ticketSource(id),li=document.createElement('li');
-    li.append(link(source.href,id+' · '+source.title));
+    const slot=s.slots.indexOf(id),drawer=drawerOf(slot);
+    const location=drawer?'Drawer '+drawer+' · Slot '+(slot%columns+1):'Rack · Slot '+(slot+1);
+    const a=link(source.href,id+' · '+source.title);
+    const address=document.createElement('span');
+    address.textContent=location;
+    a.prepend(address);
+    li.append(a);
     return li;
   }));
   $('remaining').textContent='Ready goals · '+waiting(s).length;
@@ -847,7 +862,7 @@ function render(){
   $('status').textContent=caption(s);
   const lead=(s.from??s.printer??planners[plan]??2)-1;
   portrait($('lead'),lead,s.kind==='sit'?'sit-1':'stand');
-  $('lead').hidden=!s.from&&s.stage>=4;
+  $('lead').hidden=s.kind==='drawer'||(!s.from&&s.stage>=4);
   $('lead').style.setProperty('--tone',cruxCharacters[lead].color);
   $('free').textContent=agents.filter(a=>a.role==='Break').length+' free';
   $('verdict').textContent=verdict(s);
