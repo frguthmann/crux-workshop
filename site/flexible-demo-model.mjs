@@ -3,83 +3,76 @@ export const target='T-0165';
 export const names=['Saffron','Cobalt','Mauve','Peach','Sand','Mint'];
 const models=['S6.2','A6.2','S6.2','A6.2','S6.2','T6.1'];
 const make=(place,role,ticket=null,model=models[place-1])=>({
-  place,role,ticket,model:role==='Idle'?null:model,requested:true
+  place,role,ticket,model:role==='Break'?null:model,requested:true
 });
-const fill=overrides=>Array.from({length:6},(_,i)=>
-  overrides[i+1]??make(i+1,'Implementing','T-0'+(171+i)));
-const free=p=>make(p,'Idle');
 export const goals=Object.freeze({
   'G-11':'Map texture dependencies',
-  'G-12':'Make replay easier to navigate',
+  'G-12':'Make hover selection easier to follow',
   'G-13':'Explain gate results at a glance'
 });
-const plan=(p,id)=>make(p,'Planning',id,'A6.2');
+export const planners=Object.freeze({'G-11':6,'G-12':4,'G-13':1});
 const stages=[
   {
-    title:'Five builds in parallel',
-    note:'Mint collects G-11 from the dispenser while Cobalt prepares two copies of T-0165.',
-    agents:fill({2:make(2,'Implementing',target),6:plan(6,'G-11')}),gate:'Idle',moves:[]
+    title:'From plan to build',
+    note:'Mint turns a goal into a ticket. Cobalt collects the folder from the ready cabinet before starting work.',
+    gate:'Idle',moves:[]
   },{
     title:'Independent reviews',
     note:'T-0165 waits for reviewers. Peach finishes T-0174 and Sand finishes T-0175 before taking their copies.',
-    agents:fill({2:free(2),4:make(4,'Spec review',target),5:make(5,'Rules review',target)}),
     gate:'Idle',moves:[{from:2,to:4},{from:2,to:5}]
   },{
     title:'One missing case',
-    note:'The rules check passes. Peach flags a missing case. Both copies go back to Cobalt.',
-    agents:fill({2:make(2,'Fixing',target),4:plan(4,'G-12'),5:free(5)}),
+    note:'Peach requests a fix, then plans G-12. Mint collects the new ticket while Sand finishes the rules check.',
     gate:'Idle',moves:[{from:4,to:2},{from:5,to:2}],verdict:'Spec changes requested · Rules passed'
   },{
     title:'A fresh pair of eyes',
     note:'Saffron and Mint finish their builds before checking the revised copies.',
-    agents:fill({1:make(1,'Spec review',target),2:free(2),
-      4:plan(4,'G-12'),5:free(5),6:make(6,'Rules review',target)}),
     gate:'Idle',moves:[{from:2,to:1},{from:2,to:6}]
   },{
     title:'Both reviews passed',
     note:'The gate reads both copies before starting its tests.',
-    agents:fill({1:plan(1,'G-13'),2:free(2),4:free(4),5:free(5),6:free(6)}),
     gate:'Testing T-0165',moves:[{from:1,to:'gate'},{from:6,to:'gate'}]
   },{
     title:'Merge recorded',
-    note:'T-0165 passed the gate. Mauve continues T-0173 and Saffron plans G-13.',
-    agents:fill({1:plan(1,'G-13'),2:free(2),4:free(4),5:free(5),6:free(6)}),
+    note:'T-0165 passed the gate. Mauve continues T-0173 and Saffron records the result.',
     gate:'Passed T-0165',moves:[],merged:true
   }
 ];
 export const replay=Object.freeze(stages.map(stage=>Object.freeze({...stage,
-  agents:Object.freeze(stage.agents.map(Object.freeze)),moves:Object.freeze(stage.moves.map(Object.freeze))
+  moves:Object.freeze(stage.moves.map(Object.freeze))
 })));
 export const countWriters=stage=>stage.agents.filter(a=>['Implementing','Fixing'].includes(a.role)).length;
 
-// A build owns the worktop until its rack has fully raised the folder.
-// Only physical delivery grants a review or a repair to the recipient.
+// Chapters describe the story. Only the papers in this snapshot grant work.
 export function assignments(s){
-  const before=replay[Math.max(0,s.stage-1)].agents;
-  return replay[s.stage].agents.map((a,i)=>{
-    if(s.returning&&s.from===a.place)return make(a.place,'Returning',target,a.model);
-    const away=s.seated.includes(a.place)||(s.rest&&s.from===a.place);
-    if(away)return {...a,role:'Break',ticket:null,model:null};
-    const job=s.jobs[a.place];
-    if(s.rack&&s.from===a.place){
-      return make(a.place,{finish:'Filing',open:'Opening'}[s.rack],job.id);
+  return names.map((_,i)=>{
+    const p=i+1,acting=s.from===p,job=s.jobs[p];
+    if(acting&&s.returning)return make(p,'Returning',s.order?null:target);
+    if(s.seated.includes(p)||(acting&&s.rest))return make(p,'Break');
+    if(acting&&s.rack)return make(p,'Filing',job.id);
+    if(s.kind==='duplicate'&&p===2)return make(p,'Copying',target);
+    if(job.state==='active')return make(p,'Implementing',job.id);
+    if(s.printer===p)return make(p,'Printing',null,'A6.2');
+    if(acting&&s.order){
+      if(s.collecting&&s.dispatch?.at==='cabinet')return make(p,'Collecting');
+      if(s.dispatch?.at==='cabinet')return make(p,'Returning',null,'A6.2');
+      return make(p,s.collecting?'Carrying':'Delivering',s.order,s.collecting?models[i]:'A6.2');
     }
-    if(job.state==='active')return make(a.place,'Implementing',job.id);
-    if(s.goal&&s.from===a.place){
-      const state=s.goals[s.goal];
-      return {...a,role:state==='desk'?'Planning':state==='hand'?'Carrying':'Collecting'};
+    const plan=Object.keys(planners).find(id=>planners[id]===p&&s.goals[id]==='desk');
+    if(plan)return make(p,'Planning',plan,'A6.2');
+    if(acting&&s.goal)return make(p,s.goals[s.goal]==='hand'?'Carrying':'Collecting',s.goal,'A6.2');
+    if(acting&&s.copy!=null){
+      const role=s.kind==='feed'?'Loading':s.locations[s.copy]===p?'Delivering':'Returning';
+      return make(p,role,target);
     }
-    if(s.from===a.place){
-      const role=s.kind==='feed'?'Loading':s.locations[s.copy]===s.from?'Delivering':'Returning';
-      return {...before[i],role,ticket:target};
+    const copy=s.locations.indexOf(p);
+    if(copy!==-1){
+      if(p===2)return make(p,s.stage===2?'Fixing':'Queued',target);
+      return make(p,copy===0?'Spec review':'Rules review',target);
     }
-    if(s.locations.includes(a.place)){
-      if(['Implementing','Fixing'].includes(before[i].role)&&a.role==='Idle')return make(a.place,'Queued',target);
-      return a.ticket===target?a:before[i];
-    }
-    if(a.role==='Planning'&&s.goals[a.ticket]==='desk')return a;
-    if(a.ticket===target)return make(a.place,'Receiving',null,a.model);
-    return make(a.place,'Preparing',null,a.model);
+    if(p===1&&s.goals['G-13']==='filed')return make(p,'Recording',null,'A6.2');
+    if((p===2&&s.stage===2)||replay[s.stage].moves.some(m=>m.to===p))return make(p,'Receiving');
+    return make(p,'Preparing');
   });
 }
 

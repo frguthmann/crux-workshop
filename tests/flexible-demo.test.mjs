@@ -1,29 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {replay,countWriters,target,assignments} from '../site/flexible-demo-model.mjs';
+import {replay,countWriters,target,assignments,planners} from '../site/flexible-demo-model.mjs';
 test('six stable places, at most five writers, explicitly requested models',()=>{
- for(const s of replay){assert.deepEqual(s.agents.map(a=>a.place),[1,2,3,4,5,6]);assert.ok(countWriters(s)<=5);for(const a of s.agents)assert.equal(a.requested,true)}
- assert.equal(countWriters(replay[0]),5);
+ for(const s of scenes){
+  const agents=assignments(s);
+  assert.deepEqual(agents.map(a=>a.place),[1,2,3,4,5,6]);
+  assert.ok(countWriters({agents})<=5);
+  for(const a of agents)assert.equal(a.requested,true);
+ }
+ assert.equal(countWriters({agents:assignments(scenes[0])}),4);
+ assert.equal(countWriters({agents:working(0)}),5);
 });
+const working=stage=>assignments(scenes.find(s=>s.stage===stage&&s.kind==='work'));
 test('fictional dossier goes through parallel review, correction, second review, gate and only then merge',()=>{
  assert.deepEqual(replay[1].moves,[{from:2,to:4},{from:2,to:5}]);
- assert.deepEqual(replay[1].agents.filter(a=>a.ticket===target).map(a=>a.role),['Spec review','Rules review']);
- assert.deepEqual(replay[2].moves,[{from:4,to:2},{from:5,to:2}]);assert.equal(replay[2].agents[1].role,'Fixing');
+ assert.deepEqual(working(1).filter(a=>a.ticket===target).map(a=>a.role),['Spec review','Rules review']);
+ assert.deepEqual(replay[2].moves,[{from:4,to:2},{from:5,to:2}]);assert.equal(working(2)[1].role,'Fixing');
  assert.deepEqual(replay[3].moves,[{from:2,to:1},{from:2,to:6}]);
  assert.deepEqual(replay[4].moves,[{from:1,to:'gate'},{from:6,to:'gate'}]);
  assert.equal(replay[4].gate,'Testing T-0165');assert.equal(replay.filter(s=>s.merged).length,1);assert.equal(replay.at(-1).gate,'Passed T-0165');
 });
 
 import {scenes,sample,chapters,duration,home,seat,dock,aisle,scale} from '../site/flexible-motion.mjs';
+const initialFeet=()=>[home(1),seat(0),home(3),home(4),home(5),home(6)];
 test('each courier reaches a seat or a workbench and neither copy changes desks without a delivery',()=>{
- const copies=[2,2],feet=Array.from({length:6},(_,i)=>home(i+1));
+ const copies=[],feet=initialFeet();
  assert.equal(chapters.length,6);
  for(const s of scenes){
   assert.deepEqual(s.locations,copies);
-  if(s.kind==='work')continue;
+  if(s.kind==='duplicate')copies.push(2,2);
+  if(!s.from)continue;
   assert.deepEqual(s.a,feet[s.from-1]);
   feet[s.from-1]=s.b;
-  if(s.goal)continue;
+  if(s.goal||s.order)continue;
   if(s.kind==="feed")copies[s.copy]="inside";
   if(["carry","lift","lower"].includes(s.kind))assert.equal(copies[s.copy],s.from);
   if(s.kind==='lift'||s.kind==='lower'){
@@ -41,7 +50,7 @@ test('each courier reaches a seat or a workbench and neither copy changes desks 
  });
 });
 test('sample at 60 Hz to check clearance and continuous feet',()=>{
- let last=Array.from({length:6},(_,i)=>home(i+1));
+ let last=initialFeet();
  for(let t=0;t<duration;t+=1/60){
   const s=sample(t);
 
@@ -63,9 +72,9 @@ import {center,edge,intake,rows} from '../site/flexible-motion.mjs';
 test('two distinct rows, open crossings, sofa approach and clear coffee table',()=>{
  assert.deepEqual(rows,[[4,2,5],[1,3,6]]);
  const rest=scenes.find(s=>s.stage===1&&s.kind==='work');
- assert.deepEqual(rest.seated,[2]);
+ assert.deepEqual(rest.seated,[6,2]);
  assert.ok(rest.end-rest.start>=6);
- assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['sit','rise','sit','sit','sit','sit']);
+ assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['rise','sit','sit','rise','rise','sit','sit','sit','sit']);
  for(let t=0;t<duration;t+=1/60){
   const s=sample(t);
   if(!s.from)continue;
@@ -111,11 +120,11 @@ test('free agents walk to distinct cushions and never idle at their desks',()=>{
   assert.ok(countWriters({agents})<=5);
   if(s.kind==='sit')assert.deepEqual(s.a,seat(s.seated.length));
   if(s.kind==='work'){
-   const free=replay[s.stage].agents.filter(a=>a.role==='Idle').map(a=>a.place);
+   const free=[[6],[6,2],[4,5],[4,5,2],[4,5,2,6],[4,5,2,6]][s.stage];
    assert.deepEqual(new Set(s.seated),new Set(free));
   }
  }
- assert.deepEqual(scenes.at(-1).seated,[5,2,4,6]);
+ assert.deepEqual(scenes.at(-1).seated,[4,5,2,6]);
 });
 
 test('the lounge shelf and gate approach stay clear of all routes',()=>{
@@ -177,10 +186,18 @@ test('every planning job comes from the dispenser, travels in hand and lands bef
  for(const s of scenes){
   for(const a of assignments(s)){
    if(a.role==='Planning')assert.equal(s.goals[a.ticket],'desk');
-   if(['Collecting','Carrying'].includes(a.role))assert.equal(a.ticket,s.goal);
+   if(s.goal&&['Collecting','Carrying'].includes(a.role))assert.equal(a.ticket,s.goal);
   }
  }
- assert.deepEqual(scenes.at(-1).goals,{'G-11':'filed','G-12':'filed','G-13':'desk'});
+ assert.deepEqual(scenes.filter(s=>s.file).map(s=>s.file),ids);
+ for(const id of ids){
+  const file=scenes.find(s=>s.file===id);
+  const place=scenes.find(s=>s.goal===id&&s.kind==='place');
+  for(const s of scenes.filter(s=>s.start>=place.end)){
+   assert.equal(s.goals[id],s.start<file.end?'desk':'filed');
+   if(s.start<file.end)assert.equal(assignments(s)[planners[id]-1].ticket,id);
+  }
+ }
 });
 test('a delivery can only use an available bench after the assigned build has ended',()=>{
  const finished=new Set();
@@ -194,14 +211,14 @@ test('a delivery can only use an available bench after the assigned build has en
     assert.equal(a.ticket,job.id);
     assert.ok(!s.locations.includes(a.place));
     assert.ok(!Object.entries(s.goals).some(([goal,state])=>
-     state==='desk'&&replay[s.stage].agents[a.place-1].ticket===goal));
+     state==='desk'&&planners[goal]===a.place));
    }
-   if(a.role==='Implementing')assert.ok(a.ticket===target?s.locations.includes(a.place):job.state==='active');
+   if(a.role==='Implementing')assert.ok(job.state==='active');
   }
   if(s.kind==='rack'){
    const job=s.jobs[s.from],next=sample(s.end).jobs[s.from];
-   assert.ok(['open','finish'].includes(s.rack));
-   assert.deepEqual(next,{id:job.id,state:s.rack==='finish'?'built':'active'});
+   assert.equal(s.rack,'finish');
+   assert.deepEqual(next,{id:job.id,state:'built'});
    if(s.rack==='finish')finished.add(job.id);
   }
   for(const a of agents){
@@ -224,7 +241,7 @@ test('a delivery can only use an available bench after the assigned build has en
  assert.deepEqual([...finished],['T-0174','T-0175','T-0171','T-0176']);
 });
 
-test('Mauve works uninterrupted and only a returned verdict calls Cobalt back',()=>{
+test('Mauve works uninterrupted and the spec verdict calls Cobalt back for the fix',()=>{
  for(const s of scenes){
   const agents=assignments(s);
   assert.equal(agents[2].ticket,'T-0173');
@@ -240,7 +257,7 @@ test('Mauve works uninterrupted and only a returned verdict calls Cobalt back',(
    assert.equal(s.from,2);
    assert.deepEqual(s.locations,[4,5]);
   }
-  if(s.returning){
+  if(s.returning&&!s.order){
    assert.equal(s.stage,2);
    assert.equal(s.from,2);
    assert.deepEqual(s.locations,[4,5]);
@@ -252,5 +269,55 @@ test('Mauve works uninterrupted and only a returned verdict calls Cobalt back',(
   const queue=scenes.find(s=>s.stage===stage);
   assert.equal(assignments(queue)[1].role,'Queued');
   assert.deepEqual(queue.locations,[2,2]);
+ }
+});
+
+import {cabinet} from '../site/flexible-motion.mjs';
+for(const [goal,id,from,to] of [['G-11',target,6,2],['G-12','T-0176',4,6]]){
+ test(goal+' produces exactly one physical '+id+' via the ready cabinet',()=>{
+  const steps=scenes.filter(s=>s.order===id&&['print','liftOrder','deposit','pickup','deliver'].includes(s.kind));
+  assert.deepEqual(steps.map(s=>s.kind),['print','liftOrder','deposit','pickup','deliver']);
+  const [print,lift,deposit,pickup,deliver]=steps;
+  assert.equal(print.source,goal);
+  assert.equal(print.printer,from);
+  assert.equal(print.goals[goal],'filed');
+  assert.equal(print.start,scenes.find(s=>s.file===goal).end);
+  assert.deepEqual([lift.from,deposit.from,pickup.from,deliver.from],[from,from,to,to]);
+  for(const [s,d] of [[lift,dock(from,0)],[deposit,cabinet],[pickup,cabinet],[deliver,dock(to,0)]]){
+   assert.ok(Math.abs(s.a.x+44*scale*s.face-d.x)<.001);
+   assert.ok(Math.abs(s.a.y-31*scale-d.y)<.001);
+  }
+  assert.equal(assignments(sample(deliver.end))[to-1].role,'Implementing');
+  for(const s of scenes){
+   const t=s.start,agents=assignments(s);
+   if(t<print.start)assert.ok(agents.every(a=>a.ticket!==id));
+   if(t<deliver.end){
+    assert.ok(Object.values(s.jobs).every(job=>job.id!==id));
+    assert.ok(!agents.some(a=>a.ticket===id&&['Implementing','Fixing','Spec review','Rules review'].includes(a.role)));
+    if(id===target)assert.deepEqual(s.locations,[]);
+   }
+   if(t<pickup.end)assert.notEqual(agents[to-1].ticket,id);
+   if(t>=print.end&&t<deliver.end){
+    const at=t<lift.end?'printer':t<deposit.end?'sender':t<pickup.end?'cabinet':'recipient';
+    assert.equal(s.dispatch.id,id);
+    assert.equal(s.dispatch.at,at);
+    if(at==='sender'||at==='recipient'){
+     assert.equal(s.from,at==='sender'?from:to);
+     assert.ok(['carry','deposit','deliver'].includes(s.kind));
+    }
+   }
+   assert.equal(s.ready.includes(id),t>=deposit.end&&t<pickup.end);
+  }
+ });
+}
+test('seeking in either direction restores the full inventory and crew',()=>{
+ const snapshots=scenes.map(s=>structuredClone(sample((s.start+s.end)/2)));
+ for(const s of [...snapshots].reverse().concat(snapshots)){
+  assert.deepEqual(sample((s.start+s.end)/2),s);
+  assert.deepEqual(s.ready,s.dispatch?.at==='cabinet'?[...readyTickets,s.dispatch.id]:readyTickets);
+  if(s.kind==='rise'&&s.order)assert.equal(s.dispatch.at,'cabinet');
+  for(const a of assignments(s)){
+   if(a.role.includes('review'))assert.equal(s.locations[a.role==='Spec review'?0:1],a.place);
+  }
  }
 });
