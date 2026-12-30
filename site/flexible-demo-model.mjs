@@ -12,5 +12,3 @@ const stages=[
 ];
 export const replay=Object.freeze(stages.map(stage=>Object.freeze({...stage,agents:Object.freeze(stage.agents.map(Object.freeze)),moves:Object.freeze(stage.moves.map(Object.freeze))})));
 export const countWriters=stage=>stage.agents.filter(a=>a.role==='Implementing'||a.role==='Fixing').length;
-export const places=Object.freeze([14,27.5,38.5,50,66,77.5].map((x,i)=>({place:i+1,x,y:48})));
-export const point=place=>place==='gate'?{x:64,y:20}:places.find(p=>p.place===place);

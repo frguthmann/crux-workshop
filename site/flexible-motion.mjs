@@ -4,7 +4,7 @@ import {HANDOFF_ART as art} from './handoff-art.mjs';
 
 export const scale = .8, aisle = 395, edge = 483;
 export const center = place => 175 + (place - 1) * 202;
-export const home = place => ({x:center(place)-55, y:525});
+export const home = place => ({x:center(place)-55, y:512});
 export const dock = (place,copy) => ({
   x:place==='gate' ? 1340 + copy*52 : center(place)+46,
   y:500 - (place===2 ? copy*12 : 0)

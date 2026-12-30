@@ -39,6 +39,7 @@ test('sample at 60 Hz to check clearance and continuous feet',()=>{
  let last=Array.from({length:6},(_,i)=>home(i+1));
  for(let t=0;t<duration;t+=1/60){
   const s=sample(t);
+  last=last.map((p,i)=>s.from===i+1?p:home(i+1));
   if(!s.from)continue;
   const p=last[s.from-1];
   assert.ok(Math.hypot(p.x-s.x,p.y-s.y)<4);
