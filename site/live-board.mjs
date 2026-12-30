@@ -1,4 +1,5 @@
 import {readFeed,followFeed} from './live-feed.mjs';
+import {normalizeMaintenance,maintenanceState} from './maintenance-panel.mjs';
 import {publicLabel} from './public-label.mjs';
 import {cruxCharacters,cruxFrame} from './crux-characters.mjs';
 import {normalizeBacklog,cabinetState} from './backlog-cabinet.mjs';
@@ -42,7 +43,7 @@ export function validateLive(data){
  }
  const g=data.gate;
  if(!known(GATES,g?.state)||!plain(g.label,180))return null;
- return {version:1,observedAt:data.observedAt,slots,agents:readAgents(data.agents,slots),gate:{state:g.state,label:g.label,pr:pr(g.pr)?g.pr:null},backlog:normalizeBacklog(data.backlog),orchestrator:normalizeOrchestrator(data.orchestrator),ticketFiles:normalizeTicketFiles(data.ticketFiles)};
+ return {version:1,observedAt:data.observedAt,slots,agents:readAgents(data.agents,slots),gate:{state:g.state,label:g.label,pr:pr(g.pr)?g.pr:null},backlog:normalizeBacklog(data.backlog),orchestrator:normalizeOrchestrator(data.orchestrator),ticketFiles:normalizeTicketFiles(data.ticketFiles),maintenance:normalizeMaintenance(data.maintenance)};
 }
 // The expanded feed has six agent slots and an independent Git operation.
 // Visual identities belong to the pool, not to telemetry role or slot numbers.
@@ -76,11 +77,11 @@ export function allocateVisualSlots(slots,previous=[]){
  return assigned;
 }
 export function liveView(snapshot,now){
- if(!snapshot)return {slots:empty(),agents:null,backlog:null,orchestrator:null,ticketFiles:null,time:'No snapshot received',stale:true,retained:false,gate:{state:'unknown',label:'No verification observed.'}};
+ if(!snapshot)return {slots:empty(),agents:null,backlog:null,orchestrator:null,ticketFiles:null,maintenance:null,time:'No snapshot received',stale:true,retained:false,gate:{state:'unknown',label:'No verification observed.'}};
  const delta=Math.max(0,now-Date.parse(snapshot.observedAt));
  const stale=delta>STALE_MS, expired=delta>EXPIRE_MS;
  const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(snapshot.observedAt));
- return {slots:expired?empty(snapshot.slots.length):snapshot.slots,agents:expired?null:snapshot.agents,backlog:expired?null:snapshot.backlog,orchestrator:expired?null:snapshot.orchestrator,ticketFiles:expired?null:snapshot.ticketFiles,time:date,stale,expired,retained:true,gate:expired?{state:'unknown',label:'Last snapshot too old.'}:snapshot.gate};
+ return {slots:expired?empty(snapshot.slots.length):snapshot.slots,agents:expired?null:snapshot.agents,backlog:expired?null:snapshot.backlog,orchestrator:expired?null:snapshot.orchestrator,ticketFiles:expired?null:snapshot.ticketFiles,maintenance:expired?null:snapshot.maintenance,time:date,stale,expired,retained:true,gate:expired?{state:'unknown',label:'Last snapshot too old.'}:snapshot.gate};
 }
 // Only an explicit marker from the publisher confirms a running test process.
 // The general gate can also be busy with formatting, a merge, or another check.
@@ -135,7 +136,7 @@ function appendPR(node,n){
  const a=document.createElement('a');a.textContent='#'+n;a.href='https://github.com/frguthmann/Agentic_WebGPU/pull/'+n;
  a.target='_blank';a.rel='noopener noreferrer';node.append(' ',a);
 }
-export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
+export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers,onMaintenance=()=>{}}){
  const el=id=>document.getElementById(id);
  const out=el('live-source'),roster=el('live-roster'),gate=el('live-gate'),
   writeWarning=el('live-write-warning'),modelNote=el('live-model-note');
@@ -156,6 +157,7 @@ export function createLiveBoard({onChange,onBacklog,onOrchestrator,onDossiers}){
   modelNote.hidden=!characters.some(s=>activeSlotModel(s,freshness)?.requested);
   onBacklog(cabinetState(view.backlog,freshness),view.ticketFiles);
   onOrchestrator(orchestratorState(view.orchestrator,freshness));
+  onMaintenance(maintenanceState(view.maintenance,freshness));
   gate.textContent=freshness.stale?'Last check unverified.':GATES[view.gate.state]+' · '+publicLabel(view.gate.label);
   if(!freshness.stale)appendPR(gate,view.gate.pr);
   const key=JSON.stringify([view.slots,view.agents])+JSON.stringify(view.gate);

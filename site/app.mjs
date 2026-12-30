@@ -5,6 +5,7 @@ import {stationV7Pose,stationV7Decor} from './station-v7.mjs';
 import {createArchive} from './archive-v7.mjs';
 import {floorRoute,dockAisle,workPoint,nearDesk,inCounter,waitingSpot,besideSpot,isBench,isCouch,compactCouchSpot} from './floor-v8.mjs';
 import {createLiveBoard,stationAssignments} from './live-board.mjs';
+import {createMaintenancePanel} from './maintenance-panel.mjs';
 import {createBacklogCabinet} from './backlog-cabinet.mjs';
 import {createOrchestratorScreen} from './orchestrator-screen.mjs';
 import {createWorkstationDossiers,workstationDossiers} from './ticket-dossiers.mjs';
@@ -447,8 +448,9 @@ const backlog=createBacklogCabinet();
 const orchestrator=createOrchestratorScreen();
 const liveDossiers=createWorkstationDossiers($('live-dossiers'));
 const liveBenchWaits=createBenchWaits($('live-bench-waits'));
+const maintenancePanel=createMaintenancePanel($('maintenance-panel'));
 const board=createLiveBoard({
- onChange:showLive,onBacklog:backlog.update,onOrchestrator:orchestrator.update,
+ onChange:showLive,onBacklog:backlog.update,onOrchestrator:orchestrator.update,onMaintenance:maintenancePanel.update,
  onDossiers:(slots,gate,files,freshness,orchestratorState,telemetrySlots)=>{
   diagnosticFresh=!freshness.stale&&!freshness.expired;
   plannerStale=!!freshness.stale;

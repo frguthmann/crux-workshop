@@ -119,7 +119,17 @@
   <p class="mobilehint">Drag the map or select a station below.</p>
   <div id="station-list" class="station-list" aria-label="Select a station"></div>
 </section>
-<section class="below live-details" aria-label="Tracking details"><section class="card"><p class="overline">INTERNAL AGENTS</p><h2>The six Crux</h2><ol class="live-roster" id="live-roster"></ol></section><section class="card"><p class="overline">OUTSIDE THE SIX SLOTS</p><h2>Final verification</h2><p id="live-gate"></p><p>One full check at a time.</p></section></section>
+<section class="below live-details" aria-label="Tracking details"><section class="card"><p class="overline">INTERNAL AGENTS</p><h2>The six Crux</h2><ol class="live-roster" id="live-roster"></ol></section><section class="card"><p class="overline">OUTSIDE THE SIX SLOTS</p><h2>Final verification</h2><p id="live-gate"></p><p>One final qualification at a time.</p></section></section>
+<section id="maintenance-panel" class="card maintenance-panel live-details" aria-labelledby="maintenance-title">
+ <p class="overline">CONTROL DESK · READ ONLY</p><h2 id="maintenance-title">Maintenance and qualification</h2>
+ <p id="maintenance-status" role="status">Maintenance data unavailable</p>
+ <div class="maintenance-grid">
+  <section aria-labelledby="maintenance-config-title"><h3 id="maintenance-config-title">Configuration</h3><dl id="maintenance-config"></dl></section>
+  <section aria-labelledby="maintenance-latest-title"><h3 id="maintenance-latest-title">Last maintenance</h3><dl id="maintenance-latest"></dl></section>
+  <section aria-labelledby="maintenance-history-title"><h3 id="maintenance-history-title">Maintenance history</h3><p id="maintenance-history-status">Maintenance history unavailable.</p><ol id="maintenance-history"></ol></section>
+  <section aria-labelledby="maintenance-metrics-title"><h3 id="maintenance-metrics-title">Productivity</h3><dl id="maintenance-metrics"></dl><p class="maintenance-note">Counts cover only recorded evidence. An unavailable value is not zero.</p></section>
+ </div>
+</section>
 <div class="below simulation-details">
  <section class="card info" aria-labelledby="detail-title"><p class="overline">SELECTED STATION</p><h2 id="detail-title">Planner’s desk</h2><p id="detail"></p><p id="station-state"></p></section>
  <section class="card review" aria-labelledby="review-title"><p class="overline">THE TWO REVIEWS</p><h2 id="review-title">One ticket, two perspectives</h2><div class="stamps"><span id="spec">Spec</span><span id="rules">Rules</span><span id="merge">Merge</span></div><p id="reviews">Both stations review the same ticket.</p></section>
