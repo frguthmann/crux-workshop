@@ -325,7 +325,7 @@ function tools(x,action,tick){
 }
 function resident(a,time){
   const i=a.place-1,{x,y}=home(a.place);
-  if(!a.ticket){
+  if(!a.ticket||a.role==='Queued'){
     behindDesk(x,y,1,'stand',()=>sprite(i,'stand',x,y));
     return;
   }
@@ -355,14 +355,15 @@ function sheetInHand(s){
     [[44,31,-.12],[44,31,-.12],[52,32,-.10],[56,34,-.06],[58,38,-.03],[58,42,0]][s.frame];
   return {x:s.x+s.face*offset*scale,y:s.y-height*scale,tilt};
 }
-const rackNames={next:'Next',paused:'Paused',built:'Built'};
+const rackNames={next:'Next',built:'Built'};
 function rackLabel(job){
   return rackNames[job.state]+' · '+job.id;
 }
 function buildRack(a,s,y){
   const job=s.jobs[a.place],moving=s.rack&&s.from===a.place;
-  const up=moving&&['pause','finish'].includes(s.rack);
-  const state=up?(s.rack==='pause'?'paused':'built'):job.state;
+  if(!job.id)return;
+  const up=moving&&s.rack==='finish';
+  const state=up?'built':job.state;
   const {x:cx,y:cy}=dock(a.place,0);
   const active=state==='active';
   const tone=state==='built'?mint:state==='next'?ice:gold;
@@ -589,8 +590,7 @@ function scene(s,time,agents){
   agents.forEach(a=>{
     const x=center(a.place),y=edge(a.place);
     const busy=a.role!=='Break';
-    const parked=!busy&&s.jobs[a.place].state==='paused';
-    const holding=parked||(s.from===a.place&&['pause','resume'].includes(s.rack));
+    const filing=s.from===a.place&&s.rack==='finish';
     const color=busy?colors[a.role]??mint:'#afb8cd';
     const role=a.role==='Implementing'?'Building':a.role;
     box(ctx,x-22,y-144,173,54,7,'#14152b','#10152e',5);
@@ -598,13 +598,10 @@ function scene(s,time,agents){
     box(ctx,x-17,y-142,163,2,1,'#c6d6ee66');
 
     ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillStyle=color;
-    ctx.fillText(parked?'On break':busy?role:'Free',x+64,y-109,161);
+    ctx.fillText(busy?role:'Free',x+64,y-109,161);
     if(busy){
       ticketHolder(a,x,y);
       label(a.model+'*',x+67,y+96,34,gold);
-    }else if(parked){
-      ticketHolder({...a,ticket:s.jobs[a.place].id},x,y);
-      label('Hold',x+67,y+96,31,gold);
     }else{
       for(const dx of [-130,1]){
         box(ctx,x+dx,y+58,129,53,4,'#596592','#151834',4);
@@ -615,19 +612,18 @@ function scene(s,time,agents){
       }
     }
     if(busy){
-      const onTask=s.from!==a.place;
+      const onTask=s.from!==a.place&&a.role!=='Queued'&&a.role!=='Receiving';
       box(ctx,x-117,y+114,237,5,2,'#161932');
       box(ctx,x-116,y+115,onTask?235:62,3,1,color);
     }
-    const hardware=holding||a.role==='Implementing'||a.role==='Fixing';
-    const receiving=replay[s.stage].moves.some(m=>m.to===a.place);
-    if(holding){
+    const hardware=filing||a.role==='Implementing'||a.role==='Fixing';
+    if(filing){
       ctx.save();
       ctx.translate(0,y-483);
       tools(home(a.place).x,'build',0);
       ctx.restore();
     }
-    if(holding||(!receiving&&!s.locations.includes(a.place)&&s.from!==a.place)){
+    if(filing||(!s.locations.includes(a.place)&&s.from!==a.place)){
       ctx.save();ctx.translate(x,y);
       if(hardware&&[4,5,3].includes(a.place)){
         piece(ctx,[565,435,96,53],[-36,-16,46,43],
@@ -678,7 +674,7 @@ function goalCount(s){
 function caption(s){
   if(s.rack){
     const who=names[s.from-1],id=s.jobs[s.from].id;
-    return who+{pause:' pauses ',finish:' files ',open:' starts ',resume:' resumes '}[s.rack]+id;
+    return who+{finish:' finishes ',open:' starts '}[s.rack]+id;
   }
   if(s.goal){
     const who=names[s.from-1];
@@ -690,30 +686,25 @@ function caption(s){
   }
   if(s.rest){
     const who=names[s.from-1];
-    if(s.kind==='walk')return who+(s.returning?' returns to work':' heads to the sofa');
-    return who+(s.kind==='rise'?' gets up':' takes a break');
+    if(s.returning)return who+' returns for the fix';
+    return who+(s.kind==='walk'?' heads to the sofa':' sits down');
   }
   if(s.kind==='feed')return (s.copy?'Rules':'Spec')+' entering the gate';
   if(s.locations.includes('gate'))return (s.copy?'Rules':'Spec')+' copy on the belt';
   if(s.stage===4&&s.kind==='work')return 'Final tests running';
-  if(!s.from)return ['Five builds in parallel','Two reviews','Cobalt fixes the missing case',
+  if(!s.from)return ['Five builds in parallel','Both reviews in progress','Cobalt fixes the missing case',
     'Spec and rules checked again','Both passed · Gate testing','Gate passed · Merge recorded'][s.stage];
   if(s.locations[s.copy]!==s.from)return s.to==='gate'?
     (s.copy?'Both copies received':'Spec queued · Awaiting rules'):names[s.from-1]+' returns to work';
   const destination=s.to==='gate'?'gate':names[s.to-1];
   return names[s.from-1]+' → '+destination+' · '+(s.copy?'Rules':'Spec')+' copy';
 }
-// A round trip to the sofa still belongs to the parked build. Retired
-// reviewers leave the console on the copy they just delivered.
-function pausedTrip(s){
-  return s.rest&&s.jobs[s.from].state==='paused';
-}
 function subjectOf(s){
-  return (s.rack||pausedTrip(s))?s.jobs[s.from].id:s.goal??target;
+  return s.rack?s.jobs[s.from].id:s.goal??target;
 }
 function verdict(s){
-  if(pausedTrip(s))return 'Paused in rack';
-  if(s.rack)return {pause:'Saving work',finish:'Build finished',open:'Next build',resume:'Back to work'}[s.rack];
+  if(s.rack)return s.rack==='finish'?'Build finished':'Next build';
+  if((s.stage===1||s.stage===3)&&s.locations.every(place=>place===2))return 'Awaiting review';
   if(s.goal)return s.goals[s.goal]==='desk'?'Planning':'Goal pickup';
   if(s.stage===4&&s.locations.includes('inside')){
     if(!s.from)return 'Gate busy';
@@ -789,7 +780,7 @@ function render(){
   }));
   $('status').textContent=caption(s);
   const lead=(s.from??2)-1;
-  portrait($('lead'),lead,s.kind==='rest'?'sit-1':'stand');
+  portrait($('lead'),lead,s.kind==='sit'?'sit-1':'stand');
   $('lead').hidden=!s.from&&s.stage>=4;
   $('lead').style.setProperty('--tone',cruxCharacters[lead].color);
   $('free').textContent=agents.filter(a=>a.role==='Break').length+' free';
@@ -797,12 +788,12 @@ function render(){
   $('verdict').dataset.stage=s.stage;
   agents.forEach((a,i)=>{
     const card=$('list').children[i];
-    const role=a.role==='Break'?'On break':a.role;
+    const role=a.role==='Break'?'Free':a.role;
     portrait(card.querySelector('img'),i,a.role==='Break'?'sit-1':'stand');
     card.querySelector('span').textContent=role;
     const job=s.jobs[a.place];
     card.querySelector('em').textContent=a.ticket??'';
-    const extra=job.state!=='active'&&job.id!==a.ticket?rackLabel(job):'';
+    const extra=job.id&&job.state!=='active'&&job.id!==a.ticket?rackLabel(job):'';
     card.querySelector('small').textContent=extra;
     const bench=document.querySelectorAll('.inspect')[i];
     bench.setAttribute('aria-label',names[i]+' · '+role+(a.ticket?' · '+a.ticket:'')+(extra?' · '+extra:''));
@@ -846,7 +837,7 @@ function link(href,text){
 function references(id,job){
   const stored=$('stored');
   stored.replaceChildren();
-  stored.hidden=!job||job.state==='active'||job.id===id;
+  stored.hidden=!job?.id||job.state==='active'||job.id===id;
   if(!stored.hidden)stored.append(link(ticketSource(job.id).href,rackLabel(job)));
   const source=ticketSource(id);
   $('links').replaceChildren();
@@ -890,7 +881,7 @@ async function start(){
       references(a.ticket,s.jobs[place]);
       $('portrait').src=assets[cel(place-1,a.role==='Break'?'sit-1':'stand')].src;
       $('person').textContent=names[place-1];
-      $('task').textContent=a.role==='Break'?'Off duty':a.role+(a.ticket?' · '+a.ticket:'');
+      $('task').textContent=a.role==='Break'?'Available':a.role+(a.ticket?' · '+a.ticket:'');
       if(goals[a.ticket])$('task').textContent+=' · '+goals[a.ticket];
       $('engine').textContent=a.model?'Requested model · '+a.model:'No model assigned';
       $('assignment').showModal();
@@ -913,7 +904,7 @@ async function start(){
   $('play').onclick=()=>setPlaying(!playing);
   for(const kind of ['sit','feed','issue']){
     const clip=scenes.find(s=>s.kind===kind);
-    const start=kind==='sit'?scenes.find(s=>s.from===clip.from&&s.rack==='pause').start:
+    const start=kind==='sit'?scenes.find(s=>s.from===clip.from&&s.kind==='lower'&&s.copy===1).start:
       kind==='issue'?0:clip.start-2;
     $(kind).onclick=()=>{
       setPlaying(false);

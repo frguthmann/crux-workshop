@@ -27,7 +27,8 @@ const locations=[2,2],seated=[];
 // immutable records so seeking backwards restores the same visible papers.
 const jobs=Object.fromEntries(replay[0].agents.map(({place})=>{
   const build=replay.map(stage=>stage.agents[place-1]).find(a=>a.role==='Implementing'&&a.ticket!==target);
-  return [place,{id:build.ticket,state:[2,6].includes(place)?'next':'active'}];
+  if(!build)return [place,{id:null,state:'empty'}];
+  return [place,{id:build.ticket,state:place===6?'next':'active'}];
 }));
 export const outlet=Object.freeze({x:612,y:244});
 const custody=Object.fromEntries(Object.keys(goals).map(id=>[id,'ready']));
@@ -40,8 +41,7 @@ function cue(seconds,data){
 function rack(stage,from,action){
   const job=jobs[from];
   const [expected,state]={
-    pause:['active','paused'],finish:['active','built'],
-    open:['next','active'],resume:['paused','active']
+    finish:['active','built'],open:['next','active']
   }[action];
   if(job.state!==expected||locations.includes(from))throw Error('Occupied rack or bench at '+job.id);
   route({stage,from,face:1,rack:action}).hold('rack',2.2);
@@ -67,8 +67,9 @@ function approach(x,y){
   return [{x,y}];
 }
 function deliver(stage,{from,to},copy){
-  if(to!=='gate'&&jobs[to].state==='active'){
-    rack(stage,to,[2,4].includes(to)?'pause':'finish');
+  // A delivery cannot finish or interrupt somebody else's work.
+  if(to!=='gate'&&(!['built','empty'].includes(jobs[to].state)||seated.includes(to))){
+    throw Error('Recipient is unavailable at bench '+to);
   }
   const face=Math.sign(center(to)-center(from));
   const start=grip(from,copy,face),finish=grip(to,copy,face);
@@ -89,7 +90,7 @@ function deliver(stage,{from,to},copy){
     hold('feed',3.2);
     locations[copy]='inside';
   }
-  if(replay[stage].agents[from-1].role==='Idle'){
+  if(replay[stage].agents[from-1].role==='Idle'&&!locations.includes(from)){
     // A reviewer leaves for the sofa as soon as the copy is down.
     // The operator stays on duty until the gate takes the folder.
     if(to!=='gate')scenes.at(-1).rest=true;
@@ -139,9 +140,7 @@ function collect(stage,planner){
 
 // Fill seats from the far arm toward the entry. A departing courier
 // can continue from the delivery aisle instead of backtracking to work.
-function lounge(stage,from,origin=home(from),temporary=false){
-  const index=seated.length;
-  const {walk,hold}=route({stage,from,origin,face:1,rest:true,index});
+function sofaPath(from,index,origin){
   const gap=origin.x<612?412:812;
   const path=[origin];
   if(origin.y===home(from).y)path.push({x:origin.x,y:aisle(from)});
@@ -150,22 +149,30 @@ function lounge(stage,from,origin=home(from),temporary=false){
   }
   if(path.at(-1).x!==610)path.push({x:610,y:aisle('gate')});
   path.push({x:610,y:1354},seat(index));
-  for(const p of path.slice(1))walk(p);
-  hold('sit',.9);
-  if(!temporary){seated.push(from);return}
-  hold('rest',6);
-  hold('rise',.9);
-  // Mark the reverse leg for the activity log.
-  for(const p of path.reverse().slice(1)){
-    walk(p);
-    scenes.at(-1).returning=true;
-  }
+  return path;
 }
+function lounge(stage,from,origin=home(from)){
+  if(jobs[from].state==='active'||locations.includes(from))throw Error('Unfinished assignment at '+from);
+  const index=seated.length;
+  const {walk,hold}=route({stage,from,origin,face:1,rest:true,index});
+  for(const p of sofaPath(from,index,origin).slice(1))walk(p);
+  hold('sit',.9);
+  seated.push(from);
+}
+function recall(stage,from){
+  const index=seated.length-1;
+  if(seated[index]!==from)throw Error('Expected the implementer on the aisle seat');
+  seated.pop();
+  const {walk,hold}=route({stage,from,origin:seat(index),face:1,rest:true,index,returning:true});
+  hold('rise',.9);
+  for(const p of sofaPath(from,index,home(from)).reverse().slice(1))walk(p);
+}
+// Build completions belong to the scenario, never to the courier.
+// A ready copy remains at its source until the recipient has filed work.
+const completions={'T-0174':1,'T-0175':1,'T-0171':3,'T-0176':3};
 replay.forEach((stage,i)=>{
   if(i===1)rack(i,6,'open');
-  if(i===3)rack(i,4,'resume');
-  if(i===4)rack(i,3,'finish');
-  if(i===5)rack(i,2,'finish');
+  if(i===2)recall(i,2);
   for(const a of stage.agents){
     if(a.role==='Planning'&&custody[a.ticket]==='ready'&&!stage.moves.some(m=>m.from===a.place)){
       collect(i,a);
@@ -174,20 +181,14 @@ replay.forEach((stage,i)=>{
       lounge(i,a.place);
     }
   }
+  for(const [ticket,chapter] of Object.entries(completions)){
+    if(chapter===i)rack(i,stage.agents.find(a=>jobs[a.place].id===ticket).place,'finish');
+  }
   stage.moves.forEach((move,copy)=>deliver(i,move,copy));
-  if(i===3)rack(i,2,'resume');
-  if(i===1){
-    rack(i,2,'open');
-    rack(i,3,'pause');
-    lounge(i,3,home(3),true);
-    rack(i,3,'resume');
-  }
-  else{
-    const finish=stage.agents.find(a=>a.role==='Planning'&&
-      replay[i+1]&&replay[i+1].agents[a.place-1].ticket!==a.ticket);
-    cue(i===4?7:5,{stage:i,kind:'work',file:finish?.ticket});
-    if(finish)custody[finish.ticket]='filed';
-  }
+  const finish=stage.agents.find(a=>a.role==='Planning'&&
+    replay[i+1]&&replay[i+1].agents[a.place-1].ticket!==a.ticket);
+  cue(i===4?7:i===1?6:5,{stage:i,kind:'work',file:finish?.ticket});
+  if(finish)custody[finish.ticket]='filed';
 });
 export const duration=clock;
 export const chapters=replay.map((_,i)=>scenes.find(s=>s.stage===i).start);

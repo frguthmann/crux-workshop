@@ -62,10 +62,10 @@ test('sample at 60 Hz to check clearance and continuous feet',()=>{
 import {center,edge,intake,rows} from '../site/flexible-motion.mjs';
 test('two distinct rows, open crossings, sofa approach and clear coffee table',()=>{
  assert.deepEqual(rows,[[4,2,5],[1,3,6]]);
- const rest=scenes.find(s=>s.kind==='rest');
- assert.deepEqual(rest.a,seat(0));
+ const rest=scenes.find(s=>s.stage===1&&s.kind==='work');
+ assert.deepEqual(rest.seated,[2]);
  assert.ok(rest.end-rest.start>=6);
- assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['sit','rest','rise','sit','sit','sit','sit']);
+ assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['sit','rise','sit','sit','sit','sit']);
  for(let t=0;t<duration;t+=1/60){
   const s=sample(t);
   if(!s.from)continue;
@@ -101,7 +101,7 @@ test('free agents walk to distinct cushions and never idle at their desks',()=>{
  for(const s of scenes){
   const agents=assignments(s);
   for(const a of agents){
-   const onBreak=s.seated.includes(a.place)||(!!s.rest&&s.from===a.place);
+   const onBreak=s.seated.includes(a.place)||(!!s.rest&&!s.returning&&s.from===a.place);
    assert.equal(a.role==='Break',onBreak);
    assert.notEqual(a.role,'Idle');
    if(onBreak)assert.equal(a.model,null);
@@ -115,7 +115,7 @@ test('free agents walk to distinct cushions and never idle at their desks',()=>{
    assert.deepEqual(new Set(s.seated),new Set(free));
   }
  }
- assert.deepEqual(scenes.at(-1).seated,[5,3,6,2]);
+ assert.deepEqual(scenes.at(-1).seated,[5,2,4,6]);
 });
 
 test('the lounge shelf and gate approach stay clear of all routes',()=>{
@@ -182,8 +182,8 @@ test('every planning job comes from the dispenser, travels in hand and lands bef
  }
  assert.deepEqual(scenes.at(-1).goals,{'G-11':'filed','G-12':'filed','G-13':'desk'});
 });
-test('a delivery never replaces a build, and the same paused work returns',()=>{
- const resumed=[];
+test('a delivery can only use an available bench after the assigned build has ended',()=>{
+ const finished=new Set();
  const checked=[];
  for(const scene of scenes){
   const s=sample((scene.start+scene.end)/2);
@@ -200,16 +200,17 @@ test('a delivery never replaces a build, and the same paused work returns',()=>{
   }
   if(s.kind==='rack'){
    const job=s.jobs[s.from],next=sample(s.end).jobs[s.from];
-   assert.deepEqual(next,{id:job.id,state:{pause:'paused',finish:'built',open:'active',resume:'active'}[s.rack]});
-   if(s.rack==='resume'){
-    assert.equal(job.state,'paused');
-    assert.equal(assignments(sample(s.end))[s.from-1].ticket,job.id);
-    resumed.push(job.id);
-   }
+   assert.ok(['open','finish'].includes(s.rack));
+   assert.deepEqual(next,{id:job.id,state:s.rack==='finish'?'built':'active'});
+   if(s.rack==='finish')finished.add(job.id);
+  }
+  for(const a of agents){
+   if(a.role==='Implementing')assert.ok(!finished.has(a.ticket));
+   if(a.role==='Spec review'||a.role==='Rules review')assert.ok(finished.has(s.jobs[a.place].id));
   }
   if(s.kind==='lower'&&s.to!=='gate'){
    const job=s.jobs[s.to];
-   assert.ok(['paused','built'].includes(job.state));
+   assert.ok(['empty','built'].includes(job.state));
    if(!s.locations.includes(s.to)){
     assert.equal(agents[s.to-1].role,'Receiving');
     assert.equal(agents[s.to-1].ticket,null);
@@ -219,6 +220,37 @@ test('a delivery never replaces a build, and the same paused work returns',()=>{
    checked.push(job.id);
   }
  }
- assert.deepEqual(checked,['T-0174','T-0175','T-0178','T-0178','T-0171','T-0176']);
- assert.deepEqual(resumed,['T-0173','T-0174','T-0178']);
+ assert.deepEqual(checked,['T-0174','T-0175',null,null,'T-0171','T-0176']);
+ assert.deepEqual([...finished],['T-0174','T-0175','T-0171','T-0176']);
+});
+
+test('Mauve works uninterrupted and only a returned verdict calls Cobalt back',()=>{
+ for(const s of scenes){
+  const agents=assignments(s);
+  assert.equal(agents[2].ticket,'T-0173');
+  assert.equal(agents[2].role,'Implementing');
+  assert.equal(s.jobs[3].state,'active');
+  assert.notEqual(s.from,3);
+  assert.ok(agents.every(a=>a.ticket!=='T-0178'));
+  for(const a of agents.filter(a=>a.role==='Break')){
+   assert.ok(!s.locations.includes(a.place));
+   assert.notEqual(s.jobs[a.place].state,'active');
+  }
+  if(s.stage===1&&s.rest){
+   assert.equal(s.from,2);
+   assert.deepEqual(s.locations,[4,5]);
+  }
+  if(s.returning){
+   assert.equal(s.stage,2);
+   assert.equal(s.from,2);
+   assert.deepEqual(s.locations,[4,5]);
+   assert.equal(replay[s.stage].verdict,'Spec changes requested · Rules passed');
+  }
+ }
+ assert.ok(readyTickets.includes('T-0178'));
+ for(const stage of [1,3]){
+  const queue=scenes.find(s=>s.stage===stage);
+  assert.equal(assignments(queue)[1].role,'Queued');
+  assert.deepEqual(queue.locations,[2,2]);
+ }
 });
