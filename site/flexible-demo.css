@@ -1,14 +1,14 @@
 :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#f5f2ff;background:#0e0e20;--gold:#ffcf74}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at top,#262445,transparent 72%);min-height:100vh}
-main{width:min(97vw,1190px,160vh);margin:auto;padding:14px 0 42px}
+main{width:min(98vw,1250px);margin:auto;padding:14px 0 42px}
 header,.transport,nav{display:flex;align-items:center;gap:8px}
 header{justify-content:space-between;margin:0 4px 12px}
 h1,h2,p{margin:0}
 h1{font-size:clamp(20px,3vw,26px);letter-spacing:-.04em}
 header span,small{color:var(--gold);font:700 12px monospace;letter-spacing:.08em;text-transform:uppercase}
 header span{border:1px solid #80613d;padding:5px 9px;border-radius:6px;background:#33262a}
-.player{border:1px solid #52547e;background:#1a1936;border-radius:16px;box-shadow:0 15px 40px #06061677;overflow:hidden}
+.player{border:1px solid #52547e;background:#1a1936;border-radius:16px;box-shadow:0 15px 40px #06061677;overflow:clip}
 #view{overflow:auto;scrollbar-width:none;position:relative}
 canvas{display:block;width:100%;height:auto}
 .transport{padding:10px 14px;background:#22223e;border-top:1px solid #484968}
@@ -18,7 +18,6 @@ button:disabled{opacity:.5;cursor:default}
 #play{background:var(--gold);color:#281c28;min-width:94px}
 input{flex:1;min-width:40px;accent-color:var(--gold);cursor:pointer;height:26px}
 time{font:13px monospace}
-#camera{display:none}button{font-variant-emoji:text}
 nav{margin:15px 0;display:grid;grid-template-columns:repeat(6,1fr)}
 nav button{background:#1d1d37;border-color:#393958;text-align:left}
 nav button[aria-current=true],#camera[aria-pressed=true]{color:var(--gold);background:#372d35;border-color:#be9155}
@@ -32,7 +31,6 @@ summary{cursor:pointer}
  header,nav,.story,details{margin-inline:10px}
  header span,small{font-size:10px}
  .player{border-radius:0}
- canvas{width:max(100%,min(1050px,112svh))}
  #camera{display:block}
  .transport{padding:6px;gap:5px;flex-wrap:wrap}
  button,select{padding:0 8px;min-height:42px}
@@ -46,20 +44,16 @@ summary{cursor:pointer}
  .transport{justify-content:space-between}
  input{flex-basis:calc(100% - 112px)}
 }
-#view.overview canvas{width:100%}
 @media(orientation:landscape) and (max-height:520px){
  main{width:100%;padding-top:0}
  header{height:36px;margin:0 10px}
  h1{font-size:18px}
- #view{max-height:calc(100svh - 96px)}
  .transport{padding:5px 8px;flex-wrap:nowrap}
  input,time{order:0}
  input{flex:1}
- #camera{display:none}
 }
 #prev,#next{font:700 23px system-ui;min-width:40px;line-height:1}
-main{width:min(98vw,1250px)}
-.message{display:flex;align-items:center;gap:16px;background:#191a31;padding:10px 16px;font-size:17px;border-bottom:1px solid #535577}
+.message{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:16px;background:#191a31;padding:10px 16px;font-size:17px;border-bottom:1px solid #535577}
 .message b{font:700 22px monospace;color:var(--gold)}
 #verdict{color:#76f6d2}
 #verdict[data-stage="2"]{color:#ffa198}
@@ -82,3 +76,11 @@ main{width:min(98vw,1250px)}
  #status{width:auto;margin-left:auto}
  .message{font-size:14px;padding:4px 10px}
 }
+@media(max-width:350px){
+ .transport{gap:3px}
+ #play{min-width:62px}
+ .message{font-size:14px}
+ header span{padding:4px 6px;letter-spacing:0}
+}
+.clips{display:flex;justify-content:center;gap:10px}
+.clips button{border-color:#416059;background:#1c3237;color:#95ebda}

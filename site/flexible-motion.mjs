@@ -69,8 +69,8 @@ function deliver(stage,{from,to},copy){
 function breakTime(){
   const {walk,hold}=route({stage:1,from:3,face:1,rest:true});
   // Keep clear of both sofa arms and the coffee table. Approach from the front.
-  const path=[home(3),{x:home(3).x,y:aisle(3)},{x:403.5,y:aisle(3)},{x:403.5,y:1010},
-    {x:570,y:1010},{x:570,y:1250},{x:419,y:1250}];
+  const path=[home(3),{x:home(3).x,y:aisle(3)},{x:403.5,y:aisle(3)},{x:403.5,y:1080},
+    {x:570,y:1080},{x:570,y:1250},{x:419,y:1250}];
   for(const p of path.slice(1))walk(p);
   hold('sit',.9);
   hold('rest',6);

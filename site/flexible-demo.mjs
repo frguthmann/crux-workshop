@@ -1,6 +1,6 @@
 import {atlas,cel,folder,art,files} from './flexible-assets.mjs';
 import {replay,target} from './flexible-demo-model.mjs';
-import {scale,home,station,center,dock,edge,intake,sample,duration,chapters} from './flexible-motion.mjs';
+import {scale,home,scenes,station,center,dock,edge,intake,sample,duration,chapters} from './flexible-motion.mjs';
 import {cruxCharacters} from './crux-characters.mjs';
 import {HANDOFF_ART} from './handoff-art.mjs';
 
@@ -40,9 +40,27 @@ function furnish(){
   c.drawImage(img,0,0,1536,324,0,0,1536,324);
   c.drawImage(img,0,590,1536,434,0,980,1536,434);
   // Extend the original floor tiles and the hazard-striped side walls.
-  c.drawImage(img,0,324,1536,10,0,324,1536,656);
-  for(let y=324;y<980;y+=41){
-    c.drawImage(img,538,635,872,41,106,y,1324,41);
+  // Follow the perspective of the upper and lower painted walls.
+  c.fillStyle='#201d3c';c.fillRect(0,324,1536,656);
+  for(let y=324;y<980;y++){
+    const inset=Math.round(38*(980-y)/656);
+    c.drawImage(img,0,596+(y-324)%44,1536,1,inset,y,1536-2*inset,1);
+    c.drawImage(img,540,631+(y-324)%167,888,1,65+inset,y,1406-2*inset,1);
+  }
+  for(const x of [403.5,774.5]){
+    for(const y of [495,871]){
+      c.save();c.translate(x,y);
+      for(const dx of [-52,52]){
+        c.setLineDash([10,9]);c.strokeStyle='#ffda813e';c.lineWidth=3;
+        c.beginPath();c.moveTo(dx,-16);c.lineTo(dx,109);c.stroke();
+      }
+      c.setLineDash([]);
+      for(const dy of [31,46]){
+        c.strokeStyle='#ffe3a050';c.lineWidth=6;c.beginPath();
+        c.moveTo(-14,dy);c.lineTo(0,dy+10);c.lineTo(14,dy);c.stroke();
+      }
+      c.restore();
+    }
   }
   for(let i=1;i<=6;i++){
     const x=center(i),w=252;
@@ -70,7 +88,16 @@ function furnish(){
   for(const x of [1155,1428])for(const y of [350,590])
     box(c,x-4,y-4,8,8,4,'#8191c4','#202345');
   // Original lit work lamp and stationery on a small side table.
-  c.drawImage(img,101,330,224,222,1180,1011,230,228);
+  c.save();
+  c.beginPath();c.roundRect(1167,1020,263,239,16);c.clip();
+  c.drawImage(img,96,333,232,213,1167,1020,263,239);
+  c.restore();
+  box(c,1167,1020,263,239,16,'#ffffff00','#394575',4);
+  // A copper power conduit between the reader and the control cabinet.
+  for(const x of [1293,1394]){
+    box(c,x,602,14,28,3,'#da9460','#2e2440',3);
+    box(c,x+3,605,3,20,1,'#ffdea0');
+  }
 }
 function sprite(i,pose,x,y,face=1){
   ctx.save();ctx.translate(x,y);ctx.scale(face*scale,scale);
@@ -164,7 +191,8 @@ function couch(s,time){
 function machine(s,time){
   const feeding=s.kind==='feed',busy=s.stage===4&&s.kind==='work',done=s.stage===5;
   const queued=s.locations.filter(p=>p==='inside').length;
-  const state=done?'PASSED':busy?'TESTING':feeding?'INTAKE':queued?'QUEUED':s.stage===2?'BLOCKED':'STANDBY';
+  const state=done?'PASSED':busy?'TESTING':feeding?'INTAKE':
+    queued===2?'LOADED':queued?'QUEUED':s.stage===2?'BLOCKED':'STANDBY';
   const color=done?mint:s.stage===2?'#ff8b86':busy||feeding||queued?gold:ice;
   const steel='#545e94',rim='#141831';
   // Drive case, pressure pipes, roller bed and the illuminated reader.
@@ -199,8 +227,20 @@ function machine(s,time){
   for(let i=0;i<2;i++)box(ctx,1356+i*37,798,21,16,5,
     queued>i?mint:'#1b213e',rim,3);
   box(ctx,1160,887,158,45,4,'#181d37',rim);
-  label(queued||feeding?target:'READY',1239,918,26,color);
+  label(s.stage>=2||feeding?target:'EMPTY',1239,918,26,color);
   for(let j=0;j<5;j++)box(ctx,1356+j*15,901,9,15,2,j%2?rim:gold);
+  // The flywheels spin with the belt, then run faster under test load.
+  for(const x of [1350,1418]){
+    ctx.save();ctx.translate(x,942);
+    ctx.rotate((x===1350?1:-1)*(feeding?s.t*12:busy?s.t*28:0));
+    for(let j=0;j<8;j++){
+      ctx.rotate(Math.PI/4);box(ctx,-4,-20,8,13,2,'#edb761',rim);
+    }
+    box(ctx,-15,-15,30,30,15,'#aa6846',rim,3);
+    box(ctx,-10,-10,20,20,10,'#ffc57a',rim);
+    box(ctx,-4,-4,8,8,4,rim);
+    ctx.restore();
+  }
   if(busy||feeding){
     ctx.fillStyle='rgba(255,194,90,'+(.12+.08*Math.sin(time*7))+')';
     ctx.beginPath();ctx.arc(1321,855,42,0,Math.PI*2);ctx.fill();
@@ -238,8 +278,9 @@ function scene(s,time,agents){
 const titles=['Build','Review','Repair','Recheck','Gate','Merge'];
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function caption(s){
-  if(s.rest)return 'Mauve on break · Reviews running';
+  if(s.rest)return s.kind==='walk'?'Mauve · Break during review':'Mauve rests · Reviews running';
   if(s.kind==='feed')return (s.copy?'Rules':'Spec')+' entering the gate';
+  if(s.stage===4&&s.kind==='work')return 'Final tests running';
   if(!s.from)return ['Five builds in parallel','Two reviews','Cobalt fixes the missing case',
     'Spec and rules checked again','Both passed · Gate testing','Gate passed · Merge recorded'][s.stage];
   if(s.locations[s.copy]!==s.from)return s.to==='gate'?
@@ -248,7 +289,11 @@ function caption(s){
   return names[s.from-1]+' → '+destination+' · '+(s.copy?'Rules':'Spec')+' copy';
 }
 function verdict(s){
-  return ['Building','In review','Spec failed · Rules passed','Recheck','Both passed','Complete'][s.stage];
+  if(s.stage===4&&s.locations.includes('inside')){
+    if(!s.from)return 'Gate busy';
+    return s.locations[1]==='inside'?'Gate loaded':'Spec queued';
+  }
+  return ['Building','In review','Spec failed · Rules passed','Recheck','Reviews passed','Complete'][s.stage];
 }
 let time=0,playing=false,following=true,previous='',last=0;
 const view=$('view');
@@ -266,14 +311,17 @@ function render(){
   $('seek').value=time;
   $('clock').textContent=clock(time)+' / '+clock(duration);
   if(following){
-    const focus=s.kind==='feed'?{x:1280,y:820}:s.from?{x:s.x,y:s.y-28}:
+    const focus=s.kind==='feed'?{x:1280,y:Math.min(780,603+view.clientHeight*768/canvas.clientWidth)}:s.from?{x:s.x,y:s.y-28}:
       s.stage>=4?{x:1310,y:795}:home(s.stage===3?3:2);
     const k=canvas.clientWidth/canvas.width;
-    const pan=playing?.16:1;
+    // Lock both rows in frame on taller displays. Keep the same scale when
+    // the courier heads south to the lounge or a user pans to a workstation.
+    if(!s.rest&&view.clientHeight/k>=735)focus.y=626;
+    const pan=playing ? .20 : 1;
     view.scrollLeft+=Math.round((focus.x*k-view.clientWidth/2-view.scrollLeft)*pan);
     view.scrollTop+=Math.round((focus.y*k-view.clientHeight/2-view.scrollTop)*pan);
   }
-  const key=s.start;
+  const key=[s.stage,s.from,s.kind,s.copy,s.locations].join('/');
   if(previous===key)return;
   previous=key;
   buttons.forEach((b,i)=>b.setAttribute('aria-current',i===s.stage));
@@ -326,13 +374,23 @@ async function start(){
   buttons.forEach(b=>b.disabled=false);
   $('play').disabled=false;
   $('play').onclick=()=>setPlaying(!playing);
+  for(const kind of ['sit','feed']){
+    const clip=scenes.find(s=>s.kind===kind);
+    $(kind).onclick=()=>{
+      setPlaying(false);
+      camera(true);
+      jump(clip.start-(kind==='sit'?3:2));
+      document.querySelector('.player').scrollIntoView({block:'nearest'});
+      setPlaying(true);
+    };
+  }
   $('prev').onclick=()=>jump(chapters[sample(time).stage-1]);
   $('next').onclick=()=>jump(chapters[sample(time).stage+1]);
   $('seek').max=duration;
   $('seek').oninput=()=>jump(Number($('seek').value));
   $('camera').onclick=()=>camera(!following,following);
   view.onpointerdown=()=>{if(following)camera(false)};
-  view.onwheel=e=>{if(e.deltaX)camera(false)};
+  view.onwheel=()=>camera(false);
   window.onresize=()=>{
     render();
     if(!following)view.scrollTop=0;

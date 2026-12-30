@@ -51,3 +51,40 @@ test('sample at 60 Hz to check clearance and continuous feet',()=>{
   });
  }
 });
+
+import {center,edge,intake,station} from '../site/flexible-motion.mjs';
+test('two distinct rows, open crossings, sofa approach and clear coffee table',()=>{
+ assert.deepEqual([4,2,5,1,3,6].map(station),['A1','A2','A3','B1','B2','B3']);
+ const rest=scenes.find(s=>s.kind==='rest');
+ assert.deepEqual(rest.a,{x:419,y:1250});
+ assert.ok(rest.end-rest.start>=6);
+ assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['sit','rest','rise']);
+ for(let t=0;t<duration;t+=1/60){
+  const s=sample(t);
+  if(!s.from)continue;
+  // Foot space on the far side of each worktop is masked by the front panel.
+  for(let p=1;p<=6;p++){
+   if(s.y>edge(p)+45&&s.y<edge(p)+130)assert.ok(Math.abs(s.x-center(p))>=170);
+  }
+  if(s.y>1100&&s.y<1210)assert.ok(s.x>545);
+  if(s.y>1210)assert.ok(s.x>407);
+  if(s.kind==='carry'&&s.a.x!==s.b.x)assert.equal(Math.sign(s.b.x-s.a.x),s.face);
+ }
+});
+test('each physical copy crosses the reader once, before the test cycle and merge',()=>{
+ const feeds=scenes.filter(s=>s.kind==='feed');
+ assert.deepEqual(feeds.map(s=>s.copy),[0,1]);
+ for(const s of feeds){
+  assert.equal(s.locations[s.copy],'gate');
+  assert.equal(intake(0),dock('gate',s.copy).x);
+  assert.equal(sample(s.end).locations[s.copy],'inside');
+  for(let i=1;i<=120;i++){
+   const delta=intake(i/120)-intake((i-1)/120);
+   assert.ok(delta>=0&&delta<2.1);
+  }
+  assert.ok(intake(1)-26*scale>1321);
+ }
+ const tests=scenes.find(s=>s.stage===4&&s.kind==='work');
+ assert.deepEqual(tests.locations,['inside','inside']);
+ assert.ok(tests.start>=feeds[1].end&&tests.end<=chapters[5]);
+});
