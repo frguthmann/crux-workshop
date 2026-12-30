@@ -14,6 +14,7 @@ const enumOf=(v,allowed)=>own(allowed,v)?v:null;
 const bool=v=>typeof v==='boolean'?v:null;
 const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 const positive=v=>Number.isSafeInteger(v)&&v>0?v:null;
+const signed=v=>Number.isSafeInteger(v)?v:null;
 const rate=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1?v:null;
 const iso=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v?v:null;
 const dateOnly=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(v+'T00:00:00.000Z')?v:null;
@@ -40,7 +41,7 @@ const normalizeMetrics=v=>{
  return {
   firstPassRate:firstPassSample>0?rate(v.firstPassRate):null,firstPassSample,
   meanMaintenanceMs:count(v.meanMaintenanceMs),fullGates:count(v.fullGates),targetedGates:count(v.targetedGates),
-  measuredSavingsMs:count(v.measuredSavingsMs),estimatedSavingsMs:count(v.estimatedSavingsMs),
+  measuredSavingsMs:signed(v.measuredSavingsMs),estimatedSavingsMs:signed(v.estimatedSavingsMs),
   mergedToday:mergedDate?count(v.mergedToday):null,mergedDate,
   falsePositives:count(v.falsePositives),missedDefects:count(v.missedDefects)
  };
@@ -78,6 +79,7 @@ const duration=v=>shown(v,ms=>{
  if(seconds%60||!parts.length)parts.push(seconds%60+'s');
  return parts.join(' ');
 });
+const savings=v=>shown(v,ms=>ms<0?'Additional '+duration(-ms):duration(ms));
 const number=v=>shown(v,n=>String(n));
 const phase=v=>shown(v,p=>PHASES[p]);
 const result=v=>shown(v,p=>RESULTS[p]);
@@ -149,7 +151,7 @@ export function createMaintenancePanel(node){
   for(const [name,value] of [
    ['First-pass success rate',passRate],['Mean maintenance duration',duration(m?.meanMaintenanceMs)],
    ['Full gates (recorded)',number(m?.fullGates)],['Targeted gates (recorded)',number(m?.targetedGates)],
-   ['Machine savings · measured',duration(m?.measuredSavingsMs)],['Machine savings · estimated',duration(m?.estimatedSavingsMs)],
+   ['Machine savings · measured',savings(m?.measuredSavingsMs)],['Machine savings · estimated',savings(m?.estimatedSavingsMs)],
    ['PRs merged'+(m?.mergedDate?' ('+m.mergedDate+')':''),number(m?.mergedToday)],
    ['Confirmed false positives',number(m?.falsePositives)],['Confirmed missed defects',number(m?.missedDefects)]
   ])addPair(summary,name,value);
