@@ -25,7 +25,7 @@ Python Playwright and a chromium executable on PATH.
 
     node tests/flexible-demo.test.mjs
     node tests/workshop.test.mjs
-    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Atelier.html
+    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Tickets.html
     python tests/flexible-browser.py /tmp/workshop-qa
     python -m http.server 8111 --bind 127.0.0.1 --directory site
 
@@ -33,7 +33,7 @@ Use http://127.0.0.1:8111/flexible-demo.html or open the HTML export.
 The browser check exports its own copy and writes viewport, model, cabinet,
 lounge, handoff and gate captures to the specified directory.
 
-## Lamplight · verified build 6d86b80
+## Lamplight · ticket links
 
 Working, walking and seated poses have different scales. Lamp light, window
 reflections, a reading shelf, a steel press and its drive use the original
@@ -47,20 +47,25 @@ The gate operator stays on duty until the folder enters the press.
 Chapter and clip buttons reset the page scroll so a sticky scene cannot
 move the status off the top of a short desktop window.
 
-Eight replay tests and the workshop regression suite passed. Chromium
-verified all twelve viewports from 320×640 to 1360×1060, including
-568×320, 540×560 and 1280×720. The export requested no other resources.
-The browser suite checks the cabinet, six benches, roster, chapter keys,
-Sand's departure and both clip shortcuts. The full offline replay also
-completed at 2× with a pause for inspection and two orientation changes.
+Each build now shows a numbered work order, and the crew panel includes
+the current ID. Tap a bench, crew member, carried copy, gate ticket or the
+console ID to inspect a ticket. The cabinet lists three direct links.
+Only the twelve files pinned in flexible-demo-model.mjs and T-0165's
+verified PR #306 have links. Never infer a PR number from a ticket ID.
+The public documents are real. Assignments, readiness and outcomes are
+fictional. The demo needs no network until the user opens a GitHub link.
 
-The tested export matches the Library copy byte for byte. The task files
-are in /workspace/scratch/Lamplight/ with Crux-Workshop-Lamplight.html
-and Crux-Mobile.png, Crux-Desktop.png, Crux-Review.png, Crux-Intake.png,
-Crux-Landscape.png and Crux-Sofa.png. See /workspace/scratch/LamplightQA/
-for the generated handoffs.png and gate-sequence.png contact sheets.
-The test logs are /tmp/checked and /tmp/lastlog2 in this workspace.
+Nine replay tests and workshop regressions passed. Browser checks cover
+twelve viewports, cabinet links, bench changes, the two review copies,
+gate inspection and clearing stale links. A separate touch test intercepted
+six new tabs and checked the URLs against the public repository tree and
+PR metadata. All twelve linked paths matched the revision in the source.
+The final link icons use inline graphics to avoid missing font glyphs.
+The final dialogs were checked for horizontal overflow at all twelve sizes.
 
-On small screens the model badges are short. Tap a bench for a larger
-view. The remaining device check is to open the downloaded file on a
-physical Android phone and rotate it with browser chrome visible.
+The tested export matches the Library copy. See /workspace/scratch/LinkedTickets/
+for Crux-Workshop-Tickets.html, Crux-Tickets.png, Crux-Links.png and
+Crux-Ready.png. /workspace/scratch/TicketLinks/ holds the browser suite
+captures before the icon polish. Chromium emulated touch and rotation.
+The remaining device check is to open the downloaded file on physical
+Android and follow a link to GitHub with browser chrome visible.

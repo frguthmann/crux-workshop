@@ -1,5 +1,5 @@
 import {atlas,cel,folder,art,files} from './flexible-assets.mjs';
-import {replay,target,names,assignments} from './flexible-demo-model.mjs';
+import {replay,target,names,assignments,ticketSource,readyTickets} from './flexible-demo-model.mjs';
 import {scale,home,scenes,seat,center,dock,edge,intake,sample,duration,chapters} from './flexible-motion.mjs';
 import {cruxCharacters} from './crux-characters.mjs';
 import {HANDOFF_ART} from './handoff-art.mjs';
@@ -431,6 +431,25 @@ function machine(s,time){
 function paper(x,y){
   ctx.drawImage(assets[folder],0,0,52,36,x-26*scale,y-18*scale,52*scale,36*scale);
 }
+// The brass ticket holder stays on the bench while the two review copies
+// of T-0165 travel. Other jobs have their own paper, clear of the tool hand.
+function ticketHolder(a,x,y){
+  const goal=a.role==='Planning';
+  const face=goal?'#a1f2d5':'#ffd780';
+  box(ctx,x-131,y+59,142,50,5,'#342c39','#0e1930',3);
+  box(ctx,x-127,y+55,53,12,4,face,'#302745',2);
+  box(ctx,x-128,y+60,136,44,4,face,'#493048',2);
+  box(ctx,x-123,y+62,125,2,1,'#fff2c9');
+  label(a.ticket,x-60,y+95,34,'#292236');
+  if(a.role==='Implementing'&&a.ticket!==target){
+    ctx.save();ctx.translate(x+59,y+4);ctx.transform(1,0,-.2,1,0,0);
+    box(ctx,0,3,80,34,4,'#966040','#30243a',3);
+    box(ctx,1,-2,32,12,3,face,'#38233b',2);
+    box(ctx,0,5,80,29,3,face,'#59354a',2);
+    label(a.ticket,40,26,19,'#43283b');
+    ctx.restore();
+  }
+}
 function scene(s,time,agents){
   ctx.drawImage(room,0,0);
   for(let i=0;i<14;i++){
@@ -452,7 +471,7 @@ function scene(s,time,agents){
     ctx.font='bold 32px system-ui';ctx.textAlign='center';ctx.fillStyle=color;
     ctx.fillText(busy?role:'Free',x+64,y-109,161);
     if(busy){
-      label(a.ticket,x-58,y+96,35,'#f1f3fc');
+      ticketHolder(a,x,y);
       label(a.model+'*',x+67,y+96,34,gold);
     }else{
       for(const dx of [-130,1]){
@@ -473,10 +492,10 @@ function scene(s,time,agents){
     if(!receiving&&!s.locations.includes(a.place)&&s.from!==a.place){
       ctx.save();ctx.translate(x,y);
       if(hardware&&[4,5,3].includes(a.place)){
-        piece(ctx,[565,435,96,53],[10,-20,94,53],
+        piece(ctx,[565,435,96,53],[-16,-16,64,43],
           [566,481,567,461,577,461,596,440,613,450,620,450,637,436,661,442,658,462,642,468,641,486,577,486]);
       }else if(hardware){
-        piece(ctx,[351,440,50,53],[44,-27,52,54],
+        piece(ctx,[351,440,50,53],[4,-27,43,54],
           [353,492,354,458,362,458,364,442,399,442,396,477,388,477,385,490]);
       }else if(a.role==='Planning'){
         piece(ctx,[271,422,44,64],[59,-52,49,71],
@@ -561,6 +580,15 @@ function portrait(img,actor,pose){
 function render(){
   const s=sample(time),stage=replay[s.stage],agents=assignments(s);
   scene(s,time,agents);
+  const carried=['lift','carry','lower'].includes(s.kind);
+  $('delivery').hidden=!carried;
+  if(carried){
+    const dx=s.face*(s.kind==='carry'?38:44)*scale;
+    const dy=(s.kind==='carry'?43:33)*scale;
+    $('delivery').style.left=(s.x+dx)/canvas.width*100+'%';
+    $('delivery').style.top=(s.y-dy)/canvas.height*100+'%';
+  }
+  $('reader').hidden=s.stage<2;
   $('seek').value=time;
   $('clock').textContent=clock(time)+' / '+clock(duration);
   if(following){
@@ -595,6 +623,10 @@ function render(){
     const role=a.role==='Break'?'On break':a.role;
     portrait(card.querySelector('img'),i,a.role==='Break'?'sit-1':'stand');
     card.querySelector('span').textContent=role;
+    card.querySelector('em').textContent=a.ticket??'';
+    const bench=document.querySelectorAll('.inspect')[i];
+    bench.setAttribute('aria-label',names[i]+' · '+role+(a.ticket?' · '+a.ticket:''));
+    bench.title=a.ticket?role+' · '+a.ticket+' · View details':names[i]+' · On break';
     card.querySelector('b').textContent=a.model?a.model+'*':'';
   });
 }
@@ -625,10 +657,39 @@ function camera(on){
   $('camera').setAttribute('aria-pressed',on);
   if(on)render();else view.scrollTo(0,0);
 }
+function link(href,text){
+  const a=document.createElement('a');
+  a.href=href;a.textContent=text;
+  a.target='_blank';a.rel='noopener noreferrer';
+  return a;
+}
+function references(id){
+  const source=ticketSource(id);
+  $('links').replaceChildren();
+  $('references').hidden=!source;
+  if(!source)return;
+  $('ticketTitle').textContent=source.title;
+  $('links').append(link(source.href,'Open '+id+' on GitHub'));
+  if(source.pr)$('links').append(link(source.pr,'PR #306'));
+}
 async function start(){
   await Promise.all(files.map(load));
   furnish();
   let resume=false;
+  for(const id of readyTickets){
+    const source=ticketSource(id),li=document.createElement('li');
+    li.append(link(source.href,id+' · '+source.title));
+    $('ready').append(li);
+  }
+  for(const id of ['subject','reader','delivery'])$(id).onclick=()=>{
+    resume=playing;setPlaying(false);
+    $('portrait').hidden=true;
+    $('person').textContent=target;
+    $('task').textContent=verdict(sample(time));
+    $('engine').hidden=true;
+    references(target);
+    $('assignment').showModal();
+  };
   for(let place=1;place<=6;place++){
     const button=document.createElement('button');
     button.className='inspect';
@@ -638,6 +699,9 @@ async function start(){
     button.onclick=()=>{
       resume=playing;setPlaying(false);
       const s=sample(time),a=assignments(s)[place-1];
+      $('portrait').hidden=false;
+      $('engine').hidden=false;
+      references(a.ticket);
       $('portrait').src=assets[cel(place-1,a.role==='Break'?'sit-1':'stand')].src;
       $('person').textContent=names[place-1];
       $('task').textContent=a.role==='Break'?'Off duty':a.role+' · '+a.ticket;
@@ -646,7 +710,7 @@ async function start(){
     };
     $('world').append(button);
     const card=document.createElement('button');
-    card.innerHTML='<img alt=""><strong></strong><b></b><span></span>';
+    card.innerHTML='<img alt=""><strong></strong><b></b><span></span><em></em>';
     card.querySelector('strong').textContent=names[place-1];
     card.style.setProperty('--tone',cruxCharacters[place-1].color);
     card.onclick=button.onclick;

@@ -62,3 +62,29 @@ export function assignments(s){
     return a;
   });
 }
+
+// Public source documents are pinned independently of the fictional timeline.
+// Only entries verified against this tree can produce an outbound link.
+const project='https://github.com/frguthmann/Agentic_WebGPU';
+const revision='7492e65a8bb6f4bd837c2769087e810f8f3dbf21';
+const sources={
+  'T-0165':['Frame graph texture inventory','tasks/active/T-0165-frame-graph-texture-inventory.md'],
+  'T-0166':['Baked GPU memory dump','tasks/active/T-0166-baked-gpu-memory-dump.md'],
+  'T-0167':['Verified baked source batch','tasks/active/T-0167-verified-baked-source-batch.md'],
+  'T-0168':['OPFS package cache fill','tasks/active/T-0168-bounded-opfs-package-cache-fill.md'],
+  'T-0171':['Reverse-Z footprint','tasks/active/T-0171-hiz-bounded-reverse-z-footprint-cpu-reference.md'],
+  'T-0172':['Retest bit bookkeeping','tasks/active/T-0172-hiz-retest-bit-bookkeeping-cpu-reference.md'],
+  'T-0173':['Triangle discard','tasks/active/T-0173-triangle-conservative-discard-cpu-reference.md'],
+  'T-0174':['Triangle index expansion','tasks/active/T-0174-bounded-triangle-index-expansion-cpu-reference.md'],
+  'T-0175':['Global visibility ID','tasks/active/T-0175-global-visibility-id-cpu-reference.md'],
+  'T-0176':['Hover selection','tasks/active/T-0176-picking-hover-selection-cpu-reference.md'],
+  'T-0178':['Selection boxes','tasks/active/T-0178-same-asset-selection-boxes-cpu-reference.md'],
+  'T-0179':['Khronos model index','tasks/active/T-0179-normalize-khronos-viewer-model-index.md']
+};
+export function ticketSource(id){
+  if(!Object.hasOwn(sources,id))return null;
+  const [title,path]=sources[id];
+  return {id,title,href:project+'/blob/'+revision+'/'+path,
+    pr:id===target?project+'/pull/306':null};
+}
+export const readyTickets=['T-0166','T-0167','T-0168'];

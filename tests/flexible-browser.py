@@ -117,6 +117,7 @@ with sync_playwright() as pw:
             p.screenshot(path=out / f'lounge-{w}.png')
         p.locator('.inspect').nth(1).click()
         assert p.inner_text('#engine') == 'No model assigned'
+        assert p.locator('#links a').count()==0
         p.click('#assignment button')
         p.wait_for_selector('#assignment',state='hidden')
         p.click('#play')
@@ -133,6 +134,9 @@ with sync_playwright() as pw:
             p.click(button)
             assert p.locator('#drawers').is_visible()
             assert p.locator('#drawers li').count()==5
+            assert p.locator('#ready a').count()==3
+            for i in range(3):
+                assert '/T-016'+str(6+i)+'-' in p.locator('#ready a').nth(i).get_attribute('href')
             if w==390:
                 p.screenshot(path=out/'cabinet.png')
             p.click('#drawers button')
@@ -145,9 +149,24 @@ with sync_playwright() as pw:
         for i,model in enumerate(['S6.2','A6.2','S6.2','A6.2','S6.2','A6.2']):
             p.locator('.inspect').nth(i).click()
             assert p.inner_text('#engine') == 'Requested model · '+model
+            ticket=['T-0171','T-0165','T-0173','T-0174','T-0175',None][i]
+            if ticket:
+                assert ('/'+ticket+'-') in p.locator('#links a').first.get_attribute('href')
+                assert p.locator('#links a').first.get_attribute('rel')=='noopener noreferrer'
+            else:
+                assert p.locator('#links a').count()==0
             if w==390 and i==1:
                 p.screenshot(path=out/'model.png')
             p.click('#assignment button')
+        for control,t in [('#subject',0),('#delivery',8.4),('#reader',123)]:
+            seek(t)
+            p.click(control)
+            assert p.inner_text('#person')=='T-0165'
+            assert p.locator('#links a').count()==2
+            assert p.locator('#links a').last.get_attribute('href').endswith('/pull/306')
+            p.click('#assignment button')
+            p.wait_for_selector('#assignment',state='hidden')
+        seek(0)
         assert p.locator('#list button').count()==6
         p.locator('#list button').nth(3).click()
         assert p.inner_text('#person')=='Peach'

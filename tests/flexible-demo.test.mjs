@@ -123,3 +123,23 @@ test('the lounge shelf and gate approach stay clear of all routes',()=>{
     if(s.kind==='lower'&&s.to==='gate')assert.ok(s.x>690&&s.x<820);
   }
 });
+
+import {ticketSource,readyTickets} from '../site/flexible-demo-model.mjs';
+test('each build and cabinet ticket resolves to its own pinned source',()=>{
+ const ids=new Set(readyTickets);
+ for(const scene of scenes){
+  for(const a of assignments(scene)){
+   if(a.role==='Implementing'||a.role==='Fixing')assert.match(a.ticket,/^T-\d{4}$/);
+   if(a.ticket?.startsWith('T-'))ids.add(a.ticket);
+   else assert.equal(ticketSource(a.ticket),null);
+  }
+ }
+ assert.equal(ids.size,12);
+ for(const id of ids){
+  const source=ticketSource(id);
+  assert.match(source.href,/^https:\/\/github\.com\/frguthmann\/Agentic_WebGPU\/blob\/[0-9a-f]{40}\/tasks\/active\//);
+  assert.ok(source.href.includes('/'+id+'-')&&source.href.endsWith('.md'));
+  assert.equal(source.pr,id===target?'https://github.com/frguthmann/Agentic_WebGPU/pull/306':null);
+ }
+ for(const id of ['T-0000','constructor','T-0165/..','G-11',null])assert.equal(ticketSource(id),null);
+});

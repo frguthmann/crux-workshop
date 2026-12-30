@@ -14,13 +14,15 @@
 </header>
 <div id="view" aria-label="Workshop floor">
   <div id="world"><canvas width="1224" height="1480" role="img" aria-label="The six benches, cabinet, sofa and final gate"></canvas>
+  <button id="delivery" class="paper-hit" hidden tabindex="-1" aria-label="View carried ticket T-0165"></button>
+  <button id="reader" class="paper-hit" hidden aria-label="View gate ticket T-0165"></button>
   <button id="shelf" aria-label="Open the ready cabinet"></button></div>
 </div>
 <aside>
   <section class="console" aria-label="Playback">
   <div class="message" aria-live="polite">
     <img id="lead" width="56" height="58" alt="">
-    <div><b>T-0165</b> <strong id="verdict"></strong><span id="status"></span></div>
+    <div><button id="subject" aria-label="View ticket T-0165 and pull request">T-0165</button> <strong id="verdict"></strong><span id="status"></span></div>
   </div>
   <div class="transport">
     <button id="play" disabled>Loading</button>
@@ -32,7 +34,7 @@
     <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="false">Follow</button>
   </div>
   </section>
-  <p class="legend">Tap a bench for details <span>* Requested model</span></p>
+  <p class="legend">Tap a ticket for links <span>* Requested model</span></p>
   <nav aria-label="Jump to a chapter"></nav>
   <button id="cabinet"><b>Ready cabinet</b><span>3 tickets · 2 goals</span> ›</button>
   <div class="clips"><button id="sit">Sofa break</button><button id="feed">Gate intake</button></div>
@@ -47,21 +49,22 @@
   <form method="dialog"><button aria-label="Close assignment">×</button></form>
   <img id="portrait" alt="" width="96" height="105"><small>Fictional assignment</small><h2 id="person"></h2>
   <h3 id="task"></h3><p id="engine"></p>
+  <div id="references" hidden>
+    <p id="ticketTitle"></p>
+    <div id="links"></div>
+    <p class="source-note">GitHub documents are real. Replay activity is fictional.</p>
+  </div>
 </dialog>
 <dialog id="drawers" aria-labelledby="heading">
   <form method="dialog"><button aria-label="Close cabinet">×</button></form>
   <small>Fictional replay</small>
   <h2 id="heading">Ready cabinet</h2>
   <h3>Ready tickets · 3</h3>
-  <ul>
-    <li><b>T-0166</b> Add keyboard shortcuts to replay</li>
-    <li><b>T-0167</b> Save the selected playback speed</li>
-    <li><b>T-0168</b> Show the last gate result</li>
-  </ul>
+  <ul id="ready"></ul>
   <h3>Ready goals · 2</h3>
   <ul><li><b>G-12</b> Make replay easier to navigate</li>
       <li><b>G-13</b> Explain gate results at a glance</li></ul>
-  <p>These items are ready to start. T-0165 is already in progress in this replay.</p>
+  <p>Readiness is fictional. Ticket links open the original files on GitHub.</p>
 </dialog>
 <script type="module" src="./flexible-demo.mjs"></script>
 </body>
