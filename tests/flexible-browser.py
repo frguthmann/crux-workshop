@@ -7,7 +7,7 @@ import subprocess, json, sys, shutil
 from pathlib import Path
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
-html = out / 'Crux-Workshop-Two-Rows.html'
+html = out / 'Crux-Workshop-Room.html'
 subprocess.run(['node', 'tools/export-flexible-demo.mjs', str(html)], check=True)
 timeline = """
 import {scenes,sample,duration} from './site/flexible-motion.mjs';
@@ -25,7 +25,7 @@ console.log(JSON.stringify({duration,frames,checks}));
 data = json.loads(subprocess.check_output(['node','--input-type=module','-e',timeline]))
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=shutil.which('chromium'))
-    for w, h in [(1360, 1060), (390, 844), (360, 740), (844, 390), (320, 640), (740, 360)]:
+    for w, h in [(1360, 1060), (390, 844), (384, 690), (768, 1024), (360, 740), (844, 390), (320, 640), (740, 360)]:
         p = b.new_page(viewport={'width': w, 'height': h}, reduced_motion='reduce', is_mobile=w < 900, has_touch=w < 900)
         errors = []
         blocked = []
@@ -50,10 +50,10 @@ with sync_playwright() as pw:
             p.evaluate("""frames=>{
      const c=document.createElement('canvas'),g=c.getContext('2d');
      const main=document.querySelector('canvas'),seek=document.querySelector('#seek');
-     c.width=900;c.height=8*155;
+     c.width=900;c.height=8*180;
      frames.forEach((s,i)=>{
        seek.value=(s.start+s.end)/2;seek.oninput();
-       g.drawImage(main,s.x-150,s.y-140,300,155,(i%3)*300,Math.floor(i/3)*155,300,155);
+       g.drawImage(main,s.x-150,s.y-160,300,180,(i%3)*300,Math.floor(i/3)*180,300,180);
      });
      c.id='proof';c.style.width='900px';document.body.append(c)
    }""", data['frames'])
@@ -68,11 +68,11 @@ with sync_playwright() as pw:
             seek.value=(s.start+s.end)/2;seek.oninput();
             const rect=canvas.getBoundingClientRect(),v=view.getBoundingClientRect();
             const msg=document.querySelector('.message').getBoundingClientRect();
-            const k=rect.width/1536,x=rect.x+s.x*k,y=rect.y+s.y*k;
-            if(msg.top<0||msg.right>innerWidth||msg.bottom>v.top+1||
+            const k=rect.width/1224,x=rect.x+s.x*k,y=rect.y+s.y*k;
+            if(msg.top<0||msg.right>innerWidth||msg.bottom>innerHeight||rect.width>v.width||rect.height>v.height+1||v.right>innerWidth||
                document.documentElement.scrollWidth>innerWidth||
-               s.from&&(x-35*k<v.left||x+35*k>v.right||y-122*k<v.top||y>v.bottom+2))
-               problems.push([s.kind,s.start,x,y,v.top,v.bottom]);
+               s.from&&(x-55*k<v.left||x+55*k>v.right||y-146*k<v.top||y>v.bottom+2))
+               problems.push([s.kind,s.start,x,y,v.top,v.bottom,rect.height]);
           }
           return problems;
         }''', data['checks'])
@@ -87,10 +87,10 @@ with sync_playwright() as pw:
             p.evaluate("""s=>{
               const c=document.createElement('canvas'),g=c.getContext('2d');
               const main=document.querySelector('canvas'),seek=document.querySelector('#seek');
-              c.width=1080;c.height=374;
+              c.width=1500;c.height=388;
               [0,.55,.92].forEach((fraction,i)=>{
                 seek.value=s.start+(s.end-s.start)*fraction;seek.oninput();
-                g.drawImage(main,1110,600,360,374,i*360,0,360,374);
+                g.drawImage(main,641,1018,500,388,i*500,0,500,388);
               });
               c.id='proof';c.style.width='1080px';document.body.append(c);
             }""",feed)
@@ -98,23 +98,32 @@ with sync_playwright() as pw:
             p.evaluate("document.querySelector('#proof').remove()")
         for s in data['frames']:
             seek((s['start'] + s['end']) / 2)
-            x = p.locator('canvas').evaluate('(e,x)=>e.getBoundingClientRect().x+e.clientWidth*x/1536', s['x'])
-            assert 30 < x < w - 30, (x, s)
+            x = p.locator('canvas').evaluate('(e,x)=>e.getBoundingClientRect().x+e.clientWidth*x/1224', s['x'])
+            margin = p.locator('canvas').bounding_box()['width'] * 56 / 1224
+            assert margin < x < w - margin, (x, s)
         for n in range(6):
             p.locator('nav button').nth(n).click()
             assert p.locator('nav button').nth(n).get_attribute('aria-current') == 'true'
         seek(data['duration'])
         assert 'Replay' in p.inner_text('#play')
         p.click('#play')
-        p.wait_for_timeout(300)
+        p.wait_for_timeout(230)
         p.click('#play')
         assert 0 < float(p.input_value('#seek')) < 2
         p.select_option('#speed', '2')
-        if w in (360, 390):
-            p.click('#camera')
-            assert p.locator('canvas').bounding_box()['width'] <= w
-            p.click('#camera')
-            assert p.locator('canvas').bounding_box()['width'] > w
+        initial = p.locator('canvas').bounding_box()['width']
+        p.click('#camera')
+        assert p.locator('canvas').bounding_box()['width'] > initial
+        p.click('#camera')
+        assert p.locator('canvas').bounding_box()['width'] == initial
+        for button in ['#shelf','#cabinet']:
+            p.click(button)
+            assert p.locator('#drawers').is_visible()
+            assert p.locator('#drawers li').count()==5
+            if w==390:
+                p.screenshot(path=out/'cabinet.png')
+            p.click('#drawers button')
+            p.wait_for_selector('#drawers',state='hidden')
         p.click('#next')
         p.click('#prev')
         assert p.input_value('#seek') == '0'
@@ -122,7 +131,7 @@ with sync_playwright() as pw:
         seek(6.7 if w != 1360 else 0)
         p.evaluate('scrollTo(0,0)')
         p.screenshot(path=out / f'viewport-{w}.png')
-        print(w, 'errors', errors, 'extra requests', blocked, 'player', p.locator('.player').bounding_box())
+        print(w, 'errors', errors, 'extra requests', blocked, 'player', p.locator('#view').bounding_box())
         assert not errors and (not blocked)
         for kind in ['sit','feed']:
             p.click('#'+kind)

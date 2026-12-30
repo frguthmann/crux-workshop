@@ -37,66 +37,65 @@ const room=document.createElement('canvas');
 room.width=canvas.width;room.height=canvas.height;
 function furnish(){
   const c=room.getContext('2d'),img=assets[art];
-  c.drawImage(img,0,0,1536,324,0,0,1536,324);
-  c.drawImage(img,0,590,1536,434,0,980,1536,434);
-  // Extend the original floor tiles and the hazard-striped side walls.
-  // Follow the perspective of the upper and lower painted walls.
-  c.fillStyle='#201d3c';c.fillRect(0,324,1536,656);
-  for(let y=324;y<980;y++){
-    const inset=Math.round(38*(980-y)/656);
-    c.drawImage(img,0,596+(y-324)%44,1536,1,inset,y,1536-2*inset,1);
-    c.drawImage(img,540,631+(y-324)%167,888,1,65+inset,y,1406-2*inset,1);
+  c.fillStyle='#1f1d3d';c.fillRect(0,0,1224,1480);
+  c.drawImage(img,0,0,1536,272,0,0,1224,217);
+  // One continuous rail and one continuous stripe pattern, including the bends.
+  const floor=new Path2D();
+  floor.roundRect(35,213,1154,1226,80);
+  c.save();
+  c.lineJoin='round';
+  for(const [color,width] of [['#10132e',70],['#858abb',63],['#454972',55],['#243454',38]]){
+    c.strokeStyle=color;c.lineWidth=width;c.stroke(floor);
   }
-  for(const x of [403.5,774.5]){
-    for(const y of [495,871]){
+  c.save();c.clip(floor);
+  c.drawImage(img,539,600,890,239,0,197,1224,365);
+  for(let y=562;y<1480;y+=365)c.drawImage(img,539,600,890,239,0,y,1224,365);
+  // Blend the original couch and lamp into the floor without any border pixels.
+  c.save();c.translate(33,1060);
+  c.beginPath();c.moveTo(20,25);c.lineTo(220,12);c.lineTo(474,108);
+  c.lineTo(498,300);c.lineTo(74,299);c.lineTo(74,229);c.lineTo(19,183);c.closePath();c.clip();
+  c.drawImage(img,47,590,500,304,0,0,500,304);
+  c.restore();c.restore();
+  c.lineWidth=24;c.strokeStyle='#395996';c.stroke(floor);
+  c.lineWidth=16;c.setLineDash([12,12]);c.strokeStyle='#76b5ff';c.stroke(floor);
+  c.restore();
+  for(const x of [412,812]){
+    for(const y of [489,885]){
       c.save();c.translate(x,y);
-      for(const dx of [-52,52]){
-        c.setLineDash([10,9]);c.strokeStyle='#ffda813e';c.lineWidth=3;
-        c.beginPath();c.moveTo(dx,-16);c.lineTo(dx,109);c.stroke();
-      }
-      c.setLineDash([]);
-      for(const dy of [31,46]){
-        c.strokeStyle='#ffe3a050';c.lineWidth=6;c.beginPath();
-        c.moveTo(-14,dy);c.lineTo(0,dy+10);c.lineTo(14,dy);c.stroke();
+      c.strokeStyle='#ffd48165';c.lineWidth=6;c.lineJoin='round';
+      for(const dy of [31,47]){
+        c.beginPath();c.moveTo(-15,dy);c.lineTo(0,dy+11);c.lineTo(15,dy);c.stroke();
       }
       c.restore();
     }
   }
   for(let i=1;i<=6;i++){
-    const x=center(i),w=252;
+    const x=center(i),w=286;
     c.save();c.translate(x,edge(i));
-    box(c,-w/2-4,38,w+8,100,10,'#16193370');
-    c.drawImage(img,346,496,152,47,-w/2,36,w,94);
-    box(c,-w/2,0,w,48,5,'#545788','#11132e',4);
-    const top=c.createLinearGradient(0,0,0,38);
+    box(c,-148,40,296,123,12,'#12162c70');
+    c.drawImage(img,346,496,152,47,-w/2,36,w,119);
+    box(c,-143,0,w,51,6,'#545788','#11132e',4);
+    const top=c.createLinearGradient(0,0,0,39);
     top.addColorStop(0,'#939bcc');top.addColorStop(1,'#c7d7fa');
-    box(c,-w/2,0,w,37,4,top,'#1a1c43',3);
-    box(c,-w/2+3,33,w-6,3,1,'#e5e8ff');
-    box(c,-w/2+8,44,w-16,77,5,'#14162e','#737bb0',3);
-    box(c,35,2,55,31,4,'#67749c','#464e79');
-    box(c,-53,10,49,19,3,'#596486','#374264');
-    for(let j=0;j<4;j++)box(c,-49+j*11,14,9,10,1,'#a4b8db');
-    for(const dx of [-114,108])box(c,dx,9,7,17,3,'#535888','#333559');
+    box(c,-143,0,w,40,5,top,'#1a1c43',3);
+    box(c,-140,35,w-6,3,1,'#e5e8ff');
+    box(c,-136,47,272,96,7,'#14162e','#737bb0',3);
+    box(c,36,2,70,34,4,'#67749c','#464e79');
+    box(c,-64,10,60,21,3,'#596486','#374264');
+    for(let j=0;j<4;j++)box(c,-59+j*14,14,11,12,1,'#a4b8db');
+    for(const dx of [-131,119])box(c,dx,10,9,18,3,'#535888','#333559');
     c.restore();
   }
-  // Brass display cabinet on the right wall, outside the walking lanes.
-  box(c,1140,332,303,274,14,'#242448','#10102a',6);
-  box(c,1150,341,282,255,10,'#565987','#999dc0',4);
-  box(c,1162,355,258,139,6,'#0d1930','#242643',5);
-  c.drawImage(img,1069,179,118,81,1288,507,120,80);
-  c.drawImage(img,855,437,61,78,1184,506,63,81);
-  for(const x of [1155,1428])for(const y of [350,590])
-    box(c,x-4,y-4,8,8,4,'#8191c4','#202345');
-  // Original lit work lamp and stationery on a small side table.
-  c.save();
-  c.beginPath();c.roundRect(1167,1020,263,239,16);c.clip();
-  c.drawImage(img,96,333,232,213,1167,1020,263,239);
-  c.restore();
-  box(c,1167,1020,263,239,16,'#ffffff00','#394575',4);
-  // A copper power conduit between the reader and the control cabinet.
-  for(const x of [1293,1394]){
-    box(c,x,602,14,28,3,'#da9460','#2e2440',3);
-    box(c,x+3,605,3,20,1,'#ffdea0');
+  // Twin wall units, kept above the upper walking lane.
+  for(const x of [126,814]){
+    box(c,x,58,284,141,12,'#4c527e','#12152d',5);
+    box(c,x+6,63,272,5,2,'#acb8f3');
+    box(c,x+10,73,264,114,7,'#101830','#232441',4);
+  }
+  for(const [y,color] of [[115,'#ffcb71'],[151,'#80e5cb']]){
+    box(c,142,y,252,31,3,'#3b466b','#68759b');
+    box(c,152,y+6,30,18,3,color,'#161832');
+    box(c,156,y+11,22,4,1,'#fff2bf');
   }
 }
 function sprite(i,pose,x,y,face=1){
@@ -107,7 +106,7 @@ function behindDesk(x,y,face,pose,draw){
   ctx.save();
   // Local cel coordinates. The pencil extends past the knees. The sitting
   // pose has its shins far forward, so only its upper body may clear the lip.
-  const lip=[1,2,3,4,5,6,'gate'].find(p=>Math.abs(x-center(p))<130&&Math.abs(y-edge(p))<55);
+  const lip=[1,2,3,4,5,6,'gate'].find(p=>Math.abs(x-center(p))<146&&Math.abs(y-edge(p))<60);
   if(!lip){draw();ctx.restore();return}
   const limit=Math.max(edge(lip), y-(pose==='sit'?40:pose==='walk'?60:35)*scale);
   const outline=[[0,-200],[0,limit]];
@@ -155,7 +154,7 @@ function resident(a,time){
 }
 function courier(s){
   const {x,y,from,face,frame}=s;
-  if(![1,2,3,4,5,6,'gate'].some(p=>Math.abs(x-center(p))<130&&y>=edge(p)-2&&y<edge(p)+70))shadow(x,y,30);
+  if(![1,2,3,4,5,6,'gate'].some(p=>Math.abs(x-center(p))<146&&y>=edge(p)-2&&y<edge(p)+70))shadow(x,y,30);
   if(s.kind==='feed'){sprite(from-1,'stand',x,y);return}
   behindDesk(x,y,face,s.kind==='walk'?'walk':'grip',()=>{
     if(s.kind==='walk')sprite(from-1,'walk-'+frame,x,y,face);
@@ -182,7 +181,7 @@ function assignments(s){
 function couch(s,time){
   const t=s.kind==='sit'?s.t:s.kind==='rise'?1-s.t:1;
   const ease=t*t*(3-2*t);
-  const y=s.y-42*ease;
+  const y=s.y-40*ease;
   shadow(s.x,y-(t>.52?25:0),27);
   const pose=t<.52?'stand':'sit-'+[0,1,1,2,2,2,3,0][Math.floor(time*1.7)%8];
   sprite(2,pose,s.x,y,-1);
@@ -196,7 +195,8 @@ function machine(s,time){
   const color=done?mint:s.stage===2?'#ff8b86':busy||feeding||queued?gold:ice;
   const steel='#545e94',rim='#141831';
   // Drive case, pressure pipes, roller bed and the illuminated reader.
-  box(ctx,1148,871,305,92,10,'#1c193a99');
+  box(ctx,1148,871,435,92,10,'#1c193a99');
+  ctx.save();ctx.translate(130,0);
   for(const x of [1289,1310,1401]){
     box(ctx,x,670,26,231,9,'#424572',rim,4);
     box(ctx,x+5,672,6,200,2,'#979ecc');
@@ -204,20 +204,24 @@ function machine(s,time){
   }
   box(ctx,1250,627,196,122,14,steel,rim,5);
   box(ctx,1260,638,176,99,8,'#101830','#9aaada',3);
-  label('FINAL GATE',1348,667,23,ice);
-  label(state,1348,700,27,color);
+  label('FINAL GATE',1348,667,28,ice);
+  label(state,1348,700,31,color);
   for(let j=0;j<12;j++)box(ctx,1274+j*12.5,714,10,11,2,
     done||busy&&j<s.t*12||feeding&&j<s.t*12?color:'#323a5c');
-  box(ctx,1148,837,278,104,8,steel,rim,5);
-  box(ctx,1156,842,222,35,4,'#151a3b');
-  ctx.save();ctx.beginPath();ctx.rect(1159,842,212,34);ctx.clip();
-  for(let j=-1;j<13;j++){
-    const x=1161+j*17+(feeding?intake(s.t)-1208:0)%17;
+  ctx.restore();
+  box(ctx,1148,837,408,104,8,steel,rim,5);
+  box(ctx,1156,842,352,35,4,'#151a3b');
+  ctx.save();ctx.beginPath();ctx.rect(1159,842,342,34);ctx.clip();
+  for(let j=-1;j<21;j++){
+    const x=1161+j*17+(feeding?intake(s.t)-730:0)%17;
     box(ctx,x,844,13,29,4,'#6976a6','#303554');
     box(ctx,x+3,846,3,24,1,'#b2bbd4');
   }
-  if(s.locations.includes('gate'))paper(feeding?intake(s.t):1208,856);
+  if(s.locations.includes('gate'))paper(feeding?intake(s.t)+478:1208,856);
   ctx.restore();
+  box(ctx,1160,887,284,45,4,'#181d37',rim);
+  label(s.stage>=2||feeding?target:'EMPTY',1302,922,39,color);
+  ctx.translate(130,0);
   box(ctx,1329,776,118,170,11,steel,rim,5);
   box(ctx,1340,785,96,144,5,'#303756','#828bb1',3);
   box(ctx,1321,828,52,57,4,'#18192e',rim);
@@ -226,8 +230,7 @@ function machine(s,time){
   for(let i=0;i<5;i++)box(ctx,1381,839+i*10,42,6,2,'#111930');
   for(let i=0;i<2;i++)box(ctx,1356+i*37,798,21,16,5,
     queued>i?mint:'#1b213e',rim,3);
-  box(ctx,1160,887,158,45,4,'#181d37',rim);
-  label(s.stage>=2||feeding?target:'EMPTY',1239,918,26,color);
+
   for(let j=0;j<5;j++)box(ctx,1356+j*15,901,9,15,2,j%2?rim:gold);
   // The flywheels spin with the belt, then run faster under test load.
   for(const x of [1350,1418]){
@@ -254,8 +257,9 @@ function scene(s,time,agents){
   agents.forEach(a=>{
     const x=center(a.place),y=edge(a.place);
     const color=colors[a.role]??mint;
-    label(station(a.place)+' '+a.role,x,y+73,23,color);
-    label(a.ticket??'Available',x,y+108,31,'#fff3cc');
+    ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillStyle=color;
+    ctx.fillText(station(a.place)+' '+a.role,x,y+84,250);
+    label(a.ticket??'Available',x,y+129,41,'#fff3cc');
     if(a.place!==s.from)resident(a,time);
   });
   for(const copy of [1,0]){
@@ -264,16 +268,19 @@ function scene(s,time,agents){
     const d=dock(s.locations[copy],copy);
     paper(d.x,d.y);
   }
-  machine(s,time);
+  ctx.save();ctx.translate(-478,413);machine(s,time);ctx.restore();
   if(s.from){
     if(s.rest&&s.kind!=='walk')couch(s,time);
     else courier(s);
   }
   const count=agents.filter(a=>['Implementing','Fixing'].includes(a.role)).length;
-  label('● JARVIS',1291,393,26,mint);
-  label(count+' / 5 writers',1291,432,24,ice);
+  label('READY CABINET',268,105,29,gold);
+  label('3 tickets',281,140,28,'#fff2cc');
+  label('2 goals',281,176,28,mint);
+  label('● JARVIS',956,107,30,mint);
+  label(count+' / 5 writers',956,140,28,ice);
   label(s.stage===2?'SPEC FAILED':s.stage>=4?'BOTH PASSED':titles[s.stage].toUpperCase(),
-    1291,471,25,s.stage===2?'#ff8b86':gold);
+    956,174,29,s.stage===2?'#ff8b86':gold);
 }
 const titles=['Build','Review','Repair','Recheck','Gate','Merge'];
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
@@ -295,7 +302,7 @@ function verdict(s){
   }
   return ['Building','In review','Spec failed · Rules passed','Recheck','Reviews passed','Complete'][s.stage];
 }
-let time=0,playing=false,following=true,previous='',last=0;
+let time=0,playing=false,following=false,previous='',last=0;
 const view=$('view');
 const buttons=titles.map((title,i)=>{
   const b=document.createElement('button');
@@ -311,12 +318,9 @@ function render(){
   $('seek').value=time;
   $('clock').textContent=clock(time)+' / '+clock(duration);
   if(following){
-    const focus=s.kind==='feed'?{x:1280,y:Math.min(780,603+view.clientHeight*768/canvas.clientWidth)}:s.from?{x:s.x,y:s.y-28}:
-      s.stage>=4?{x:1310,y:795}:home(s.stage===3?3:2);
+    const focus=s.kind==='feed'?{x:815,y:1180}:s.from?{x:s.x,y:s.y-28}:
+      s.stage>=4?{x:830,y:1180}:home(s.stage===3?3:2);
     const k=canvas.clientWidth/canvas.width;
-    // Lock both rows in frame on taller displays. Keep the same scale when
-    // the courier heads south to the lounge or a user pans to a workstation.
-    if(!s.rest&&view.clientHeight/k>=735)focus.y=626;
     const pan=playing ? .20 : 1;
     view.scrollLeft+=Math.round((focus.x*k-view.clientWidth/2-view.scrollLeft)*pan);
     view.scrollTop+=Math.round((focus.y*k-view.clientHeight/2-view.scrollTop)*pan);
@@ -361,16 +365,21 @@ function setPlaying(on){
   playing=on;
   $('play').textContent=on?'Pause':time===duration?'↻ Replay':'Play';
 }
-function camera(on,overview=false){
-  view.classList.toggle('overview',overview);
+function camera(on){
+  view.classList.toggle('tracking',on);
   $('camera').textContent=on?'Room':'Follow';
   following=on;
   $('camera').setAttribute('aria-pressed',on);
-  if(on)render();else if(overview)view.scrollTo(0,0);
+  if(on)render();else view.scrollTo(0,0);
 }
 async function start(){
   await Promise.all(files.map(load));
   furnish();
+  let resume=false;
+  for(const id of ['shelf','cabinet'])$(id).onclick=()=>{
+    resume=playing;setPlaying(false);$('drawers').showModal();
+  };
+  $('drawers').onclose=()=>{if(resume)setPlaying(true)};
   buttons.forEach(b=>b.disabled=false);
   $('play').disabled=false;
   $('play').onclick=()=>setPlaying(!playing);
@@ -378,9 +387,9 @@ async function start(){
     const clip=scenes.find(s=>s.kind===kind);
     $(kind).onclick=()=>{
       setPlaying(false);
-      camera(true);
+
       jump(clip.start-(kind==='sit'?3:2));
-      document.querySelector('.player').scrollIntoView({block:'nearest'});
+      view.scrollIntoView({block:'start'});
       setPlaying(true);
     };
   }
@@ -388,9 +397,9 @@ async function start(){
   $('next').onclick=()=>jump(chapters[sample(time).stage+1]);
   $('seek').max=duration;
   $('seek').oninput=()=>jump(Number($('seek').value));
-  $('camera').onclick=()=>camera(!following,following);
-  view.onpointerdown=()=>{if(following)camera(false)};
-  view.onwheel=()=>camera(false);
+  $('camera').onclick=()=>camera(!following);
+
+
   window.onresize=()=>{
     render();
     if(!following)view.scrollTop=0;

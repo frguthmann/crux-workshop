@@ -31,7 +31,7 @@ test('each courier walks home and neither copy changes desks without a delivery'
    assert.ok(Math.abs(s.a.y-31*scale-d.y)<.001);
    if(s.kind==='lower')copies[s.copy]=s.to;
   }
-  if(!s.rest&&Math.abs(s.a.x-s.b.x)>176)assert.ok([aisle(1),aisle(2)].includes(s.a.y));
+  if(!s.rest&&Math.abs(s.a.x-s.b.x)>205)assert.ok([aisle(1),aisle(2),aisle('gate')].includes(s.a.y));
  }
  assert.deepEqual(copies,["inside","inside"]);
  feet.forEach((f,i)=>assert.deepEqual(f,home(i+1)));
@@ -45,7 +45,7 @@ test('sample at 60 Hz to check clearance and continuous feet',()=>{
   const p=last[s.from-1];
   assert.ok(Math.hypot(p.x-s.x,p.y-s.y)<4);
   last[s.from-1]=s;
-  assert.ok(s.y<=1250 && s.x>=80 && s.x<1450);
+  assert.ok(s.y<=1336 && s.x>=80 && s.x<1160);
   last.forEach((other,i)=>{
    if(i!==s.from-1)assert.ok(Math.hypot(other.x-s.x,other.y-s.y)>64);
   });
@@ -56,7 +56,7 @@ import {center,edge,intake,station} from '../site/flexible-motion.mjs';
 test('two distinct rows, open crossings, sofa approach and clear coffee table',()=>{
  assert.deepEqual([4,2,5,1,3,6].map(station),['A1','A2','A3','B1','B2','B3']);
  const rest=scenes.find(s=>s.kind==='rest');
- assert.deepEqual(rest.a,{x:419,y:1250});
+ assert.deepEqual(rest.a,{x:413,y:1336});
  assert.ok(rest.end-rest.start>=6);
  assert.deepEqual(scenes.filter(s=>s.rest&&!s.distance).map(s=>s.kind),['sit','rest','rise']);
  for(let t=0;t<duration;t+=1/60){
@@ -64,10 +64,11 @@ test('two distinct rows, open crossings, sofa approach and clear coffee table',(
   if(!s.from)continue;
   // Foot space on the far side of each worktop is masked by the front panel.
   for(let p=1;p<=6;p++){
-   if(s.y>edge(p)+45&&s.y<edge(p)+130)assert.ok(Math.abs(s.x-center(p))>=170);
+   if(s.y>edge(p)+55&&s.y<edge(p)+155)assert.ok(Math.abs(s.x-center(p))>=195);
   }
-  if(s.y>1100&&s.y<1210)assert.ok(s.x>545);
-  if(s.y>1210)assert.ok(s.x>407);
+  if(s.y>1030)assert.ok(s.x<875);
+  if(s.y>1140&&s.y<1310)assert.ok(s.x>545);
+  if(s.y>1310)assert.ok(s.x>407);
   if(s.kind==='carry'&&s.a.x!==s.b.x)assert.equal(Math.sign(s.b.x-s.a.x),s.face);
  }
 });
@@ -80,9 +81,9 @@ test('each physical copy crosses the reader once, before the test cycle and merg
   assert.equal(sample(s.end).locations[s.copy],'inside');
   for(let i=1;i<=120;i++){
    const delta=intake(i/120)-intake((i-1)/120);
-   assert.ok(delta>=0&&delta<2.1);
+   assert.ok(delta>=0&&delta<3.7);
   }
-  assert.ok(intake(1)-26*scale>1321);
+  assert.ok(intake(1)-26*scale>973);
  }
  const tests=scenes.find(s=>s.stage===4&&s.kind==='work');
  assert.deepEqual(tests.locations,['inside','inside']);

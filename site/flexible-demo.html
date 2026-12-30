@@ -3,42 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,"><title>Crux Workshop · The second pass</title>
+<link rel="icon" href="data:,">
+<title>Crux Workshop · The second pass</title>
 <link rel="stylesheet" href="./flexible-demo.css">
 </head>
 <body>
 <main>
-<header>
-  <h1>Crux Workshop</h1>
-  <span>Fictional replay</span>
-</header>
-<section class="player" aria-label="Workshop replay">
+<header><h1>Crux Workshop</h1><span>Fictional replay</span></header>
+<div id="view" aria-label="Workshop floor">
+  <canvas width="1224" height="1480" role="img" aria-label="The six benches, cabinet, sofa and final gate"></canvas>
+  <button id="shelf" aria-label="Open the ready cabinet"></button>
+</div>
+<aside>
   <div class="message" aria-live="polite"><b>T-0165</b><strong id="verdict"></strong><span id="status"></span></div>
-  <div id="view" tabindex="0" aria-label="Workshop floor. Swipe to explore the room.">
-    <canvas width="1536" height="1414" role="img" aria-label="Six Crux share the workshop. Follow the gold folders to the final gate."></canvas>
-  </div>
   <div class="transport">
-    <button id="play" disabled>Loading…</button>
+    <button id="play" disabled>Loading</button>
     <button id="prev" aria-label="Previous chapter">‹</button>
     <button id="next" aria-label="Next chapter">›</button>
     <input id="seek" aria-label="Replay position" type="range" min="0" step="any" value="0">
     <time id="clock"></time>
     <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option></select>
-    <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="true">Room</button>
+    <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="false">Follow</button>
   </div>
-</section>
-<nav aria-label="Jump to a chapter"></nav>
-<div class="clips"><button id="sit">Sofa break</button><button id="feed">Gate intake</button></div>
-<section class="story" aria-live="polite">
-  <h2 id="title"></h2>
-  <p id="note"></p>
-</section>
-<details>
-  <summary>Six workstations · current assignments</summary>
-  <div id="list"></div>
-  <p>* Requested model. All assignments and results are fictional.</p>
-</details>
+  <button id="cabinet"><b>Ready cabinet</b><span>3 tickets · 2 goals</span> ›</button>
+  <nav aria-label="Jump to a chapter"></nav>
+  <div class="clips"><button id="sit">Sofa break</button><button id="feed">Gate intake</button></div>
+  <section class="story"><h2 id="title"></h2><p id="note"></p></section>
+  <details>
+    <summary>Six workstations · current assignments</summary>
+    <div id="list"></div>
+    <p>* Requested model. All assignments and results are fictional.</p>
+  </details>
+</aside>
 </main>
+<dialog id="drawers" aria-labelledby="heading">
+  <form method="dialog"><button aria-label="Close cabinet">×</button></form>
+  <small>Fictional replay</small>
+  <h2 id="heading">Ready cabinet</h2>
+  <h3>Ready tickets · 3</h3>
+  <ul>
+    <li><b>T-0166</b> Add keyboard shortcuts to replay</li>
+    <li><b>T-0167</b> Save the selected playback speed</li>
+    <li><b>T-0168</b> Show the last gate result</li>
+  </ul>
+  <h3>Ready goals · 2</h3>
+  <ul><li><b>G-12</b> Make replay easier to navigate</li>
+      <li><b>G-13</b> Explain gate results at a glance</li></ul>
+  <p>These items are ready to start. T-0165 is already in progress in this replay.</p>
+</dialog>
 <script type="module" src="./flexible-demo.mjs"></script>
 </body>
 </html>

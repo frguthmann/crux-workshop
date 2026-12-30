@@ -2,17 +2,17 @@
 import {replay} from './flexible-demo-model.mjs';
 import {HANDOFF_ART as art} from './handoff-art.mjs';
 
-export const scale=.8;
+export const scale=1.08;
 export const rows=[[4,2,5],[1,3,6]];
 const row=p=>rows[0].includes(p)?0:1;
 export const station=p=>'AB'[row(p)]+(rows[row(p)].indexOf(p)+1);
-export const center=p=>p==='gate'?1208:218+371*rows[row(p)].indexOf(p);
-export const edge=p=>470+367*row(p);
-export const aisle=p=>edge(p)-102;
-export const home=p=>({x:center(p)-65,y:edge(p)+29});
+export const center=p=>p==='gate'?730:212+400*rows[row(p)].indexOf(p);
+export const edge=p=>p==='gate'?1250:458+396*row(p);
+export const aisle=p=>edge(p)-115;
+export const home=p=>({x:center(p)-80,y:edge(p)+38});
 export const dock=(p,copy)=>({
-  x:center(p)+(p==='gate'?0:62),
-  y:edge(p)+19-(p===2?copy*12:0)
+  x:center(p)+(p==='gate'?0:71),
+  y:edge(p)+19-(p===2?copy*14:0)
 });
 function grip(p,copy,face){
   const d=dock(p,copy);
@@ -46,8 +46,8 @@ function deliver(stage,{from,to},copy){
   const start=grip(from,copy,face),finish=grip(to,copy,face);
   const {walk,hold}=route({stage,from,to,copy,face});
   // Cross rows only through the clear space between the two columns.
-  const cross=(center(from)+center(to))/2;
-  const bridge=row(from)===row(to)?[]:[{x:cross,y:aisle(from)},{x:cross,y:aisle(to)}];
+  const cross=to==='gate'?(from===1?412:812):(center(from)+center(to))/2;
+  const bridge=to!=='gate'&&row(from)===row(to)?[]:[{x:cross,y:aisle(from)},{x:cross,y:aisle(to)}];
   walk(start);
   hold('lift');
   walk({...start,y:aisle(from)},true);
@@ -69,8 +69,8 @@ function deliver(stage,{from,to},copy){
 function breakTime(){
   const {walk,hold}=route({stage:1,from:3,face:1,rest:true});
   // Keep clear of both sofa arms and the coffee table. Approach from the front.
-  const path=[home(3),{x:home(3).x,y:aisle(3)},{x:403.5,y:aisle(3)},{x:403.5,y:1080},
-    {x:570,y:1080},{x:570,y:1250},{x:419,y:1250}];
+  const path=[home(3),{x:home(3).x,y:aisle(3)},{x:412,y:aisle(3)},{x:412,y:1135},
+    {x:570,y:1135},{x:570,y:1336},{x:413,y:1336}];
   for(const p of path.slice(1))walk(p);
   hold('sit',.9);
   hold('rest',6);
@@ -95,5 +95,5 @@ export function sample(time){
 }
 export function intake(t){
   // Powered rollers take the folder from the dock through the steel opening.
-  return 1208+161*t*t*(3-2*t);
+  return center('gate')+291*t*t*(3-2*t);
 }
