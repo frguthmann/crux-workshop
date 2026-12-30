@@ -1,6 +1,6 @@
 import {atlas,cel,folder,art,files} from './flexible-assets.mjs';
-import {replay,target,names,assignments,ticketSource,readyTickets} from './flexible-demo-model.mjs';
-import {scale,home,scenes,seat,center,dock,edge,intake,sample,duration,chapters} from './flexible-motion.mjs';
+import {replay,target,names,assignments,ticketSource,readyTickets,goals} from './flexible-demo-model.mjs';
+import {scale,home,scenes,seat,center,dock,edge,intake,sample,duration,chapters,outlet,waiting} from './flexible-motion.mjs';
 import {cruxCharacters} from './crux-characters.mjs';
 import {HANDOFF_ART} from './handoff-art.mjs';
 
@@ -331,9 +331,76 @@ function resident(a,time){
   ctx.save();ctx.translate(0,edge(a.place)-483);tools(x,action,tick);ctx.restore();
   behindDesk(x,y,1,action,()=>sprite(i,action+'-'+frame,x,y+Math.round(Math.sin(tick*4)),1,1.3));
 }
+// The same green cover is fitted to the original hand poses. Each exposure
+// leaves the fingertips visible, including the mirrored left-hand grip.
+function cover(id,x,y,face=1,frame=0,walking=false){
+  const [u,v,w,h,skew,thumb]=walking?
+    [73,frame%2?83:84,36,19,0,8]:
+    [[88,95,37,13,4,0],[88,95,37,13,4,0],[88,95,37,13,4,6],
+     [85,91,36,14,3,7],[79,87,36,16,2,7],[74,82,36,20,1,7]][frame];
+  ctx.save();
+  ctx.translate(x,y);ctx.scale(face*scale,scale);
+  ctx.translate(u-64,v-131);ctx.transform(1,0,skew/h,1,0,0);
+  box(ctx,1,-4,17,5,1,'#84daba','#16433c',1);
+  box(ctx,0,-2,w,4,1,'#b3ffe1','#16433c',1);
+  box(ctx,0,0,w,h,1,'#93efd1','#16433c',1);
+  box(ctx,2,1,w-4,2,1,'#d7fff1');
+  box(ctx,2,h-2,w-4,1,0,'#52b299');
+  if(face<0){ctx.translate(w,0);ctx.scale(-1,1)}
+  label(id,(w+face*thumb)/2,h/2+4,10,'#153536');
+  ctx.restore();
+}
+function flatGoal(id,x,y){
+  cover(id,x-44*scale,y+31*scale);
+
+}
+function dispenser(s,time){
+  const pending=waiting(s),running=s.kind==='issue',loaded=s.kind==='take';
+  const x=outlet.x,y=outlet.y;
+  const color=pending.length?mint:ice;
+  pool(ctx,x,y+12,109,26,'#10112f91');
+  for(const post of [x-60,x+38]){
+    box(ctx,post,156,22,92,3,'#646992','#1c1936',3);
+    box(ctx,post+3,163,6,78,2,'#b9c9df');
+  }
+  bevel(ctx,x-94,48,188,174);
+  label('GOALS',x,90,30,ice);
+  label(pending[0]??'EMPTY',x,129,36,color);
+  for(let i=0;i<3;i++)box(ctx,x-60+i*43,144,35,7,3,i<pending.length?color:'#404966');
+  for(let i=0;i<6;i++)box(ctx,x-51+i*18,165,11,22,3,'#454e6c','#1a2039');
+  box(ctx,x-67,192,134,25,6,'#090f23','#939abe',3);
+  box(ctx,x-79,218,158,43,8,'#525982','#101125',4);
+  box(ctx,x-67,221,134,30,4,'#363e60','#a4accf',2);
+  for(const dx of [-59,-46,42,55])box(ctx,x+dx,224,5,24,2,'#8796bb');
+  if(running||loaded){
+    glow(ctx,x,223,80,'#74f3c94a');
+    box(ctx,x-52,207,104,4,2,mint);
+    for(let i=0;i<3;i++)box(ctx,x+71,147+14*i,7,9,2,
+      loaded||Math.floor(time*6)%3===i?gold:'#51444c');
+  }
+  if(running){
+    const t=Math.min(1,s.t*1.35);
+    ctx.save();ctx.beginPath();ctx.rect(x-63,211,126,50);ctx.clip();
+    flatGoal(s.goal,x,199+45*t*t*(3-2*t));
+    ctx.restore();
+  }
+}
+function planDesk(a,s,x,y){
+  const d=dock(a.place,0);
+  // A low filing slot in the rear lip takes the completed plan before
+  // the next assignment. The last plan remains on the desk at replay end.
+  box(ctx,d.x-40,y-2,80,10,3,'#1c1c36','#525978',2);
+  const t=s.file===a.ticket?Math.max(0,(s.t-.70)/.30):0;
+  ctx.save();ctx.beginPath();ctx.rect(d.x-44,y+2,88,49);ctx.clip();
+  flatGoal(a.ticket,d.x,d.y-32*t*t*(3-2*t));
+  ctx.restore();
+  if(t>0)box(ctx,d.x-35,y-1,70,3,1,mint);
+}
+
 function courier(s){
   const {x,y,from,face,frame}=s;
   if(![1,2,3,4,5,6,'gate'].some(p=>Math.abs(x-center(p))<152&&y>=edge(p)-2&&y<edge(p)+70))shadow(x,y,30);
+  if(s.kind==='issue'){sprite(from-1,'stand',x,y,face);return}
   if(s.kind==='feed'){sprite(from-1,'stand',x,y);return}
   behindDesk(x,y,face,s.kind==='walk'?'walk':'grip',()=>{
     if(s.kind==='walk')sprite(from-1,'walk-'+frame,x,y,face);
@@ -341,6 +408,17 @@ function courier(s){
       const {width:w,height:h}=HANDOFF_ART;
       ctx.drawImage(assets[atlas(from-1,face)],frame*w,s.kind==='carry'?2*h:0,w,h,
         x-64*scale,y-131*scale,w*scale,h*scale);
+      if(s.goal){
+        cover(s.goal,x,y,face,frame,s.kind==='carry');
+        const thumb=s.kind==='carry'?[69,84-frame%2,12,10]:
+          [[0,0,0,0],[0,0,0,0],[83,93,12,11],[80,89,13,11],[74,85,12,11],[69,82,12,12]][frame];
+        const [u,v,tw,th]=thumb;
+        if(tw){
+          const tx=face===1?u:128-u-tw;
+          ctx.drawImage(assets[atlas(from-1,face)],frame*w+tx,(s.kind==='carry'?2*h:0)+v,tw,th,
+            x+(tx-64)*scale,y+(v-131)*scale,tw*scale,th*scale);
+        }
+      }
     }
   });
 }
@@ -434,7 +512,11 @@ function paper(x,y){
 // The brass ticket holder stays on the bench while the two review copies
 // of T-0165 travel. Other jobs have their own paper, clear of the tool hand.
 function ticketHolder(a,x,y){
-  const goal=a.role==='Planning';
+  const goal=Object.hasOwn(goals,a.ticket);
+  if(goal&&a.role!=='Planning'){
+    for(let i=0;i<3;i++)box(ctx,x-95+i*28,y+80,14,8,2,'#70b3a5');
+    return;
+  }
   const face=goal?'#a1f2d5':'#ffd780';
   box(ctx,x-131,y+59,142,50,5,'#342c39','#0e1930',3);
   box(ctx,x-127,y+55,53,12,4,face,'#302745',2);
@@ -459,6 +541,7 @@ function scene(s,time,agents){
     ctx.fillRect(x,y,3,3);
   }
   ctx.globalAlpha=1;
+  dispenser(s,time);
   agents.forEach(a=>{
     const x=center(a.place),y=edge(a.place);
     const busy=a.role!=='Break';
@@ -498,13 +581,14 @@ function scene(s,time,agents){
         piece(ctx,[351,440,50,53],[4,-27,43,54],
           [353,492,354,458,362,458,364,442,399,442,396,477,388,477,385,490]);
       }else if(a.role==='Planning'){
-        piece(ctx,[271,422,44,64],[59,-52,49,71],
+        piece(ctx,[271,422,44,64],[103,-52,39,65],
           [273,445,283,445,274,427,281,421,290,438,299,423,311,427,302,444,312,444,309,482,278,482]);
       }else if(!busy){
         piece(ctx,[179,450,68,43],[2,-9,73,46],[178,491,193,451,245,451,237,491]);
       }
       ctx.restore();
     }
+    if(a.role==='Planning')planDesk(a,s,x,y);
     if(busy&&a.place!==s.from)resident(a,time);
   });
   for(const copy of [1,0]){
@@ -524,7 +608,7 @@ function scene(s,time,agents){
   ctx.save();ctx.translate(0,-18);
   label('READY',370,94,30,'#deecff');
   label('3 tickets',402,134,29,'#ffe2a0');
-  label('2 goals',402,178,29,mint);
+  label(goalCount(s),402,178,29,mint);
   label('● JARVIS',854,100,30,mint);
   label(count+' / 5 writers',854,139,26,ice);
   label(s.stage===2?'SPEC FAILED':s.stage>=4?'BOTH PASSED':titles[s.stage].toUpperCase(),
@@ -533,7 +617,19 @@ function scene(s,time,agents){
 }
 const titles=['Build','Review','Repair','Recheck','Gate','Merge'];
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function goalCount(s){
+  const count=waiting(s).length;
+  return count+(count===1?' goal':' goals');
+}
 function caption(s){
+  if(s.goal){
+    const who=names[s.from-1];
+    if(s.kind==='issue')return 'Dispenser releases '+s.goal;
+    if(s.kind==='take')return who+' picks up '+s.goal;
+    if(s.kind==='carry')return who+' carries '+s.goal+' to the bench';
+    if(s.kind==='place')return who+' sets down '+s.goal;
+    return who+(s.goals[s.goal]==='desk'?' starts planning':' heads to the dispenser');
+  }
   if(s.rest){
     const who=names[s.from-1];
     if(s.kind==='walk')return who+(s.returning?' returns to work':' heads to the sofa');
@@ -550,6 +646,7 @@ function caption(s){
   return names[s.from-1]+' → '+destination+' · '+(s.copy?'Rules':'Spec')+' copy';
 }
 function verdict(s){
+  if(s.goal)return s.goals[s.goal]==='desk'?'Planning':'Goal pickup';
   if(s.stage===4&&s.locations.includes('inside')){
     if(!s.from)return 'Gate busy';
     return s.locations[1]==='inside'?'Gate loaded':'Spec queued';
@@ -580,7 +677,7 @@ function portrait(img,actor,pose){
 function render(){
   const s=sample(time),stage=replay[s.stage],agents=assignments(s);
   scene(s,time,agents);
-  const carried=['lift','carry','lower'].includes(s.kind);
+  const carried=['lift','carry','lower','take','place'].includes(s.kind);
   $('delivery').hidden=!carried;
   if(carried){
     const dx=s.face*(s.kind==='carry'?38:44)*scale;
@@ -599,7 +696,7 @@ function render(){
     view.scrollLeft+=Math.round((focus.x*k-view.clientWidth/2-view.scrollLeft)*pan);
     view.scrollTop+=Math.round((focus.y*k-view.clientHeight/2-view.scrollTop)*pan);
   }
-  const key=[s.stage,s.from,s.kind,s.copy,s.locations,s.returning].join('/');
+  const key=[s.stage,s.from,s.kind,s.copy,s.locations,s.returning,s.goal,s.goal&&s.goals[s.goal]].join('/');
   if(previous===key)return;
   previous=key;
   buttons.forEach((b,i)=>{
@@ -608,8 +705,20 @@ function render(){
   });
   $('prev').disabled=s.stage===0;
   $('next').disabled=s.stage===5;
-  $('title').textContent=stage.title;
-  $('note').textContent=stage.note;
+  $('title').textContent=s.goal?'Planning · '+s.goal:stage.title;
+  $('note').textContent=s.goal?goals[s.goal]:stage.note;
+  $('subject').textContent=s.goal??target;
+  $('subject').setAttribute('aria-label',s.goal?'Inspect goal '+s.goal:'View ticket '+target+' and pull request');
+  $('delivery').setAttribute('aria-label','Inspect '+(s.goal??target));
+  $('stock').textContent=readyTickets.length+' tickets · '+goalCount(s);
+  $('remaining').textContent='Ready goals · '+waiting(s).length;
+  $('goals').replaceChildren(...Object.entries(goals).map(([id,title])=>{
+    const row=document.createElement('li'),number=document.createElement('b');
+    number.textContent=id;
+    const state={ready:'Ready',tray:'In tray',hand:'In transit',desk:'Planning',filed:'Filed'}[s.goals[id]];
+    row.append(number,' '+title+' · '+state);
+    return row;
+  }));
   $('status').textContent=caption(s);
   const lead=(s.from??2)-1;
   portrait($('lead'),lead,s.kind==='rest'?'sit-1':'stand');
@@ -682,12 +791,13 @@ async function start(){
     $('ready').append(li);
   }
   for(const id of ['subject','reader','delivery'])$(id).onclick=()=>{
+    const s=sample(time),goal=id==='reader'?null:s.goal;
     resume=playing;setPlaying(false);
     $('portrait').hidden=true;
-    $('person').textContent=target;
-    $('task').textContent=verdict(sample(time));
+    $('person').textContent=goal??target;
+    $('task').textContent=goal?goals[goal]:verdict({...s,goal:null});
     $('engine').hidden=true;
-    references(target);
+    references(goal??target);
     $('assignment').showModal();
   };
   for(let place=1;place<=6;place++){
@@ -705,6 +815,7 @@ async function start(){
       $('portrait').src=assets[cel(place-1,a.role==='Break'?'sit-1':'stand')].src;
       $('person').textContent=names[place-1];
       $('task').textContent=a.role==='Break'?'Off duty':a.role+' · '+a.ticket;
+      if(goals[a.ticket])$('task').textContent+=' · '+goals[a.ticket];
       $('engine').textContent=a.model?'Requested model · '+a.model:'No model assigned';
       $('assignment').showModal();
     };
@@ -717,18 +828,18 @@ async function start(){
     $('list').append(card);
   }
   $('assignment').onclose=()=>{if(resume)setPlaying(true)};
-  for(const id of ['shelf','cabinet'])$(id).onclick=()=>{
+  for(const id of ['shelf','cabinet','dispenser'])$(id).onclick=()=>{
     resume=playing;setPlaying(false);$('drawers').showModal();
   };
   $('drawers').onclose=()=>{if(resume)setPlaying(true)};
   buttons.forEach(b=>b.disabled=false);
   $('play').disabled=false;
   $('play').onclick=()=>setPlaying(!playing);
-  for(const kind of ['sit','feed']){
+  for(const kind of ['sit','feed','issue']){
     const clip=scenes.find(s=>s.kind===kind);
     $(kind).onclick=()=>{
       setPlaying(false);
-      jump(clip.start-(kind==='sit'?3:2));
+      jump(kind==='issue'?0:clip.start-(kind==='sit'?3:2));
       window.scrollTo(0,0);
       setPlaying(true);
     };

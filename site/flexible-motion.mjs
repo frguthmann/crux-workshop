@@ -1,5 +1,5 @@
 // Coordinates are foot anchors in the workshop painting.
-import {replay} from './flexible-demo-model.mjs';
+import {replay,goals} from './flexible-demo-model.mjs';
 import {HANDOFF_ART as art} from './handoff-art.mjs';
 
 export const scale=1.2;
@@ -23,9 +23,12 @@ function grip(p,copy,face){
 export const scenes=[];
 let clock=0;
 const locations=[2,2],seated=[];
+export const outlet=Object.freeze({x:612,y:244});
+const custody=Object.fromEntries(Object.keys(goals).map(id=>[id,'ready']));
+export const waiting=s=>Object.keys(goals).filter(id=>['ready','tray'].includes(s.goals[id]));
 export const seat=index=>({x:181+index*105,y:1354});
 function cue(seconds,data){
-  scenes.push({...data,locations:[...locations],seated:[...seated],start:clock,end:clock+seconds});
+  scenes.push({...data,goals:{...custody},locations:[...locations],seated:[...seated],start:clock,end:clock+seconds});
   clock+=seconds;
 }
 function route(event){
@@ -34,7 +37,7 @@ function route(event){
     walk(dest,held=false){
       const distance=Math.hypot(dest.x-foot.x,dest.y-foot.y);
       cue(distance/226,{...event,kind:held?'carry':'walk',a:foot,b:dest,distance,
-        face:Math.sign(dest.x-foot.x)||(held?event.face:-event.face)});
+        face:Math.sign(dest.x-foot.x)||(held||event.goal&&dest.y<aisle(2)?event.face:-event.face)});
       foot=dest;
     },
     hold(kind,seconds=.8){
@@ -77,6 +80,42 @@ function deliver(stage,{from,to},copy){
   for(const p of bridge.reverse())walk(p);
   walk({...home(from),y:aisle(from)});
   walk(home(from));
+  const next=replay[stage].agents[from-1];
+  if(next.role==='Planning')collect(stage,next);
+}
+
+// Issued goals use their own custody record. No review copy is moved by
+// this trip. The pickup face is also the direction of the loaded walk.
+function collect(stage,planner){
+  const {place:from,ticket:goal}=planner;
+  const face=Math.sign(center(from)-outlet.x);
+  const pickup={x:outlet.x-face*(art.dock[0]-art.feet[0])*scale,
+    y:outlet.y+(art.feet[1]-art.dock[1])*scale};
+  const drop=grip(from,0,face);
+  const {walk,hold}=route({stage,from,face,goal});
+  const gap=face>0?812:412;
+  const top=aisle(2),lane=aisle(from);
+  walk({x:home(from).x,y:lane});
+  if(top!==lane){
+    walk({x:gap,y:lane});
+    walk({x:gap,y:top});
+  }
+  walk({x:pickup.x,y:top});
+  walk(pickup);
+  hold('issue',1.8);
+  custody[goal]='tray';
+  hold('take',1.1);
+  custody[goal]='hand';
+  walk({x:pickup.x,y:top},true);
+  if(top!==lane){
+    walk({x:gap,y:top},true);
+    walk({x:gap,y:lane},true);
+  }
+  walk({x:drop.x,y:lane},true);
+  walk(drop,true);
+  hold('place',1.1);
+  custody[goal]='desk';
+  walk(home(from));
 }
 
 // Fill seats from the far arm toward the entry. A departing courier
@@ -105,13 +144,21 @@ function lounge(stage,from,origin=home(from),temporary=false){
 }
 replay.forEach((stage,i)=>{
   for(const a of stage.agents){
+    if(a.role==='Planning'&&custody[a.ticket]==='ready'&&!stage.moves.some(m=>m.from===a.place)){
+      collect(i,a);
+    }
     if(a.role==='Idle'&&!seated.includes(a.place)&&!stage.moves.some(m=>m.from===a.place)){
       lounge(i,a.place);
     }
   }
   stage.moves.forEach((move,copy)=>deliver(i,move,copy));
   if(i===1)lounge(i,3,home(3),true);
-  else cue(i===4?7:5,{stage:i,kind:'work'});
+  else{
+    const finish=stage.agents.find(a=>a.role==='Planning'&&
+      replay[i+1]&&replay[i+1].agents[a.place-1].ticket!==a.ticket);
+    cue(i===4?7:5,{stage:i,kind:'work',file:finish?.ticket});
+    if(finish)custody[finish.ticket]='filed';
+  }
 });
 export const duration=clock;
 export const chapters=replay.map((_,i)=>scenes.find(s=>s.stage===i).start);
@@ -121,7 +168,7 @@ export function sample(time){
   const t=Math.max(0,Math.min(1,(time-s.start)/(s.end-s.start)));
   if(s.kind==='work')return {...s,t};
   const frame=s.distance?Math.floor(s.distance*t/21)%4:Math.min(5,Math.floor(t*6));
-  return {...s,t,frame:s.kind==='lower'?5-frame:frame,
+  return {...s,t,frame:s.kind==='lower'||s.kind==='place'?5-frame:frame,
     x:s.a.x+(s.b.x-s.a.x)*t,y:s.a.y+(s.b.y-s.a.y)*t};
 }
 export function intake(t){

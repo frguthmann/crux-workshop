@@ -8,12 +8,17 @@ const make=(place,role,ticket=null,model=models[place-1])=>({
 const fill=overrides=>Array.from({length:6},(_,i)=>
   overrides[i+1]??make(i+1,'Implementing','T-0'+(171+i)));
 const free=p=>make(p,'Idle');
-const plan=p=>make(p,'Planning','G-11','A6.2');
+export const goals=Object.freeze({
+  'G-11':'Map texture dependencies',
+  'G-12':'Make replay easier to navigate',
+  'G-13':'Explain gate results at a glance'
+});
+const plan=(p,id)=>make(p,'Planning',id,'A6.2');
 const stages=[
   {
     title:'Five builds in parallel',
-    note:'Mint plans the next job while Cobalt prepares two copies of T-0165.',
-    agents:fill({2:make(2,'Implementing',target),6:plan(6)}),gate:'Idle',moves:[]
+    note:'Mint collects G-11 from the dispenser while Cobalt prepares two copies of T-0165.',
+    agents:fill({2:make(2,'Implementing',target),6:plan(6,'G-11')}),gate:'Idle',moves:[]
   },{
     title:'Independent reviews',
     note:'Peach checks the spec. Sand checks the rules. Mauve takes a break between builds.',
@@ -22,7 +27,7 @@ const stages=[
   },{
     title:'One missing case',
     note:'The rules check passes. Peach flags a missing case. Both copies go back to Cobalt.',
-    agents:fill({2:make(2,'Fixing',target),4:plan(4),5:free(5)}),
+    agents:fill({2:make(2,'Fixing',target),4:plan(4,'G-12'),5:free(5)}),
     gate:'Idle',moves:[{from:4,to:2},{from:5,to:2}],verdict:'Spec changes requested · Rules passed'
   },{
     title:'A fresh pair of eyes',
@@ -33,12 +38,12 @@ const stages=[
   },{
     title:'Both reviews passed',
     note:'The gate reads both copies before starting its tests.',
-    agents:fill({1:plan(1),3:free(3),5:free(5),6:free(6)}),
+    agents:fill({1:plan(1,'G-13'),3:free(3),5:free(5),6:free(6)}),
     gate:'Testing T-0165',moves:[{from:1,to:'gate'},{from:6,to:'gate'}]
   },{
     title:'Merge recorded',
     note:'T-0165 passed the gate. The remaining jobs continue while four Crux rest.',
-    agents:fill({1:plan(1),2:free(2),3:free(3),5:free(5),6:free(6)}),
+    agents:fill({1:plan(1,'G-13'),2:free(2),3:free(3),5:free(5),6:free(6)}),
     gate:'Passed T-0165',moves:[],merged:true
   }
 ];
@@ -54,10 +59,15 @@ export function assignments(s){
   return replay[s.stage].agents.map((a,i)=>{
     const away=s.seated.includes(a.place)||(s.rest&&s.from===a.place);
     if(away)return {...a,role:'Break',ticket:null,model:null};
+    if(s.goal&&s.from===a.place){
+      const state=s.goals[s.goal];
+      return {...a,role:state==='desk'?'Planning':state==='hand'?'Carrying':'Collecting'};
+    }
     if(s.from===a.place){
       const role=s.kind==='feed'?'Loading':s.locations[s.copy]===s.from?'Delivering':'Returning';
       return {...before[i],role,ticket:target};
     }
+    if(a.role==='Planning'&&s.goals[a.ticket]==='ready')return before[i];
     if((a.ticket===target)!==s.locations.includes(a.place))return before[i];
     return a;
   });

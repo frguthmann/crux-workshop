@@ -44,7 +44,8 @@ nav span{display:grid;place-items:center;flex:none;width:20px;height:20px;border
 nav button.past span{background:#264348;color:var(--mint)}
 nav button[aria-current=true],#camera[aria-pressed=true]{color:var(--gold);background:#372d35;border-color:#be9155}
 nav button[aria-current=true] span{background:var(--gold);color:#3f2e26}
-.clips{grid-template-columns:1fr 1fr}
+.clips{grid-template-columns:repeat(3,1fr)}
+.clips button{padding-inline:3px;font-size:13px}
 .clips button{border-color:#375061;background:#1c303e;color:#a6e8df}
 h2{font-size:20px;margin:3px 0;letter-spacing:-.025em}
 p{color:#c4c6de}
@@ -172,3 +173,7 @@ li b{color:var(--gold);font-family:monospace}
 #list em:empty{display:none}
 #list img{grid-row:span 3}
 #links a::after,#ready a::after{content:'';display:inline-block;width:12px;height:12px;margin-left:6px;vertical-align:baseline;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffcf74' stroke-width='2'%3E%3Cpath d='M8 2h6v6M14 2 6 10M5 3H2v11h11v-3'/%3E%3C/svg%3E")}
+
+#dispenser{left:42%;top:3%;width:16%;height:15%;z-index:1}
+#goals b,#issue{color:var(--mint)}
+@media(max-width:350px){.clips button{font-size:12px}}

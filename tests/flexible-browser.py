@@ -14,7 +14,7 @@ import {scenes,sample,duration} from './site/flexible-motion.mjs';
 const at=(s,t=.5)=>sample(s.start+(s.end-s.start)*t);
 const frames=[];
 for (const s of scenes.filter(s=>s.kind==='lift')){
-  const trip=scenes.filter(q=>q.stage===s.stage&&q.copy===s.copy);
+  const trip=scenes.filter(q=>!q.goal&&q.stage===s.stage&&q.copy===s.copy);
   const lane=trip.filter(q=>q.kind==='carry'&&q.a.y===q.b.y)
     .sort((a,b)=>b.distance-a.distance)[0];
   frames.push(at(s),at(lane),at(trip.find(q=>q.kind==='lower')));
@@ -77,6 +77,23 @@ with sync_playwright() as pw:
           return problems;
         }''', data['checks'])
         assert not results, (w,results)
+        phases=[s for s in data['checks'] if s.get('goal')=='G-11']
+        for kind,step in [('issue','releases'),('take','picks up'),('carry','carries'),('place','sets down')]:
+            phase=max((s for s in phases if s['kind']==kind),key=lambda q:q['distance'])
+            seek(phase['start']+(phase['end']-phase['start'])*(.73 if kind=='issue' else .5))
+            assert step in p.inner_text('#status')
+            assert p.inner_text('#subject')=='G-11'
+            assert p.inner_text('#stock').endswith(('3' if kind in ('issue','take') else '2')+' goals')
+            if w in (1360,390,844):
+                p.screenshot(path=out/f'goal-{kind}-{w}.png')
+        seek(phases[-1]['end']+1)
+        assert p.locator('#list button span').nth(5).inner_text()=='Planning'
+        if w in (390,1360,844):
+            p.screenshot(path=out/f'goal-plan-{w}.png')
+        p.click('#dispenser')
+        assert p.inner_text('#remaining')=='Ready goals · 2'
+        assert 'G-11' in p.inner_text('#goals') and 'Planning' in p.inner_text('#goals')
+        p.click('#drawers button')
         handoff=next(s for s in data['checks'] if s['kind']=='lower' and s['from']==5)
         seek(handoff['end']+.1)
         assert p.inner_text('#status')=='Sand heads to the sofa'
@@ -133,7 +150,7 @@ with sync_playwright() as pw:
         for button in ['#shelf','#cabinet']:
             p.click(button)
             assert p.locator('#drawers').is_visible()
-            assert p.locator('#drawers li').count()==5
+            assert p.locator('#drawers li').count()==6
             assert p.locator('#ready a').count()==3
             for i in range(3):
                 assert '/T-016'+str(6+i)+'-' in p.locator('#ready a').nth(i).get_attribute('href')
@@ -158,7 +175,14 @@ with sync_playwright() as pw:
             if w==390 and i==1:
                 p.screenshot(path=out/'model.png')
             p.click('#assignment button')
-        for control,t in [('#subject',0),('#delivery',8.4),('#reader',123)]:
+        p.click('#subject')
+        assert p.inner_text('#person')=='G-11'
+        assert p.locator('#links a').count()==0
+        p.click('#assignment button')
+        p.wait_for_selector('#assignment',state='hidden')
+        first=data['frames'][1]
+        gate=next(q for q in data['checks'] if q['kind']=='feed')
+        for control,t in [('#subject',phases[-1]['end']+1),('#delivery',(first['start']+first['end'])/2),('#reader',gate['start']+.5)]:
             seek(t)
             p.click(control)
             assert p.inner_text('#person')=='T-0165'
@@ -184,7 +208,7 @@ with sync_playwright() as pw:
         p.screenshot(path=out / f'viewport-{w}.png')
         print(w, 'errors', errors, 'extra requests', blocked, 'player', p.locator('#view').bounding_box())
         assert not errors and not blocked
-        for kind in ['sit','feed']:
+        for kind in ['issue','sit','feed']:
             p.click('#'+kind)
             assert p.inner_text('#play') == 'Pause'
             assert p.locator('.message').bounding_box()['y'] >= -1

@@ -10,7 +10,15 @@ The full room opens at 2× playback. Follow is optional. Tap a workbench to
 pause and inspect its Crux, ticket, job and requested model. Closing the
 panel restores playback if it was running. The asterisk denotes a request.
 The demo cannot confirm which model ran. Open the ready cabinet for three
-tickets and two goals.
+tickets and the status of three fictional goals.
+
+Goal pickup replays the opening trip. Mint collects G-11, Peach collects
+G-12 after returning the spec copy and Saffron collects G-13 after serving
+the gate. The dispenser above the benches also opens the cabinet. A goal
+stays in stock until the lift ends. Each green folder is carried to the
+planner's own bench before writing begins. The first two plans slide into
+the filing slot before the next assignment. G-13 is still in progress at
+the end. These goals have no external URL.
 
 Watch Sofa break for Mauve's round trip. Sand and Mint head to the sofa
 after delivery. Mauve and Cobalt also finish work later. Merge ends with
@@ -25,7 +33,7 @@ Python Playwright and a chromium executable on PATH.
 
     node tests/flexible-demo.test.mjs
     node tests/workshop.test.mjs
-    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Tickets.html
+    node tools/export-flexible-demo.mjs /tmp/Crux-Workshop-Goals.html
     python tests/flexible-browser.py /tmp/workshop-qa
     python -m http.server 8111 --bind 127.0.0.1 --directory site
 
@@ -55,17 +63,13 @@ verified PR #306 have links. Never infer a PR number from a ticket ID.
 The public documents are real. Assignments, readiness and outcomes are
 fictional. The demo needs no network until the user opens a GitHub link.
 
-Nine replay tests and workshop regressions passed. Browser checks cover
-twelve viewports, cabinet links, bench changes, the two review copies,
-gate inspection and clearing stale links. A separate touch test intercepted
-six new tabs and checked the URLs against the public repository tree and
-PR metadata. All twelve linked paths matched the revision in the source.
-The final link icons use inline graphics to avoid missing font glyphs.
-The final dialogs were checked for horizontal overflow at all twelve sizes.
+## Dispenser checkpoint after 756188e
 
-The tested export matches the Library copy. See /workspace/scratch/LinkedTickets/
-for Crux-Workshop-Tickets.html, Crux-Tickets.png, Crux-Links.png and
-Crux-Ready.png. /workspace/scratch/TicketLinks/ holds the browser suite
-captures before the icon polish. Chromium emulated touch and rotation.
-The remaining device check is to open the downloaded file on physical
-Android and follow a link to GitHub with browser chrome visible.
+Ten demo tests and the workshop regression suite passed. The new custody
+check verifies three pickup and placement contacts, stock counts and desk
+arrival before planning. The 60 Hz check uses the exact endpoint while a
+worker is stationary between trips. Browser and full replay checks are
+running with the export in /workspace/scratch/GoalDesk/. Inspect
+/tmp/testgoals and /tmp/goalfull or reproduce with the commands above.
+Next review the left and right grips, the dispenser dialog, the last goal
+and the portrait and landscape controls. Physical Android remains untested.

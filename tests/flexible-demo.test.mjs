@@ -23,6 +23,7 @@ test('each courier reaches a seat or a workbench and neither copy changes desks 
   if(s.kind==='work')continue;
   assert.deepEqual(s.a,feet[s.from-1]);
   feet[s.from-1]=s.b;
+  if(s.goal)continue;
   if(s.kind==="feed")copies[s.copy]="inside";
   if(["carry","lift","lower"].includes(s.kind))assert.equal(copies[s.copy],s.from);
   if(s.kind==='lift'||s.kind==='lower'){
@@ -45,7 +46,10 @@ test('sample at 60 Hz to check clearance and continuous feet',()=>{
   const s=sample(t);
 
   if(!s.from)continue;
-  const p=last[s.from-1];
+  // During another actor's trip the previous courier rests at the exact
+  // endpoint, not the last sample taken just before reaching that endpoint.
+  const prev=last[s.from-1];
+  const p=prev.end<=t-1/60?prev.b:prev;
   assert.ok(Math.hypot(p.x-s.x,p.y-s.y)<4);
   last[s.from-1]=s;
   assert.ok(s.y<=1354 && s.x>=80 && s.x<1160);
@@ -142,4 +146,39 @@ test('each build and cabinet ticket resolves to its own pinned source',()=>{
   assert.equal(source.pr,id===target?'https://github.com/frguthmann/Agentic_WebGPU/pull/306':null);
  }
  for(const id of ['T-0000','constructor','T-0165/..','G-11',null])assert.equal(ticketSource(id),null);
+});
+
+import {goals} from '../site/flexible-demo-model.mjs';
+import {outlet,waiting} from '../site/flexible-motion.mjs';
+test('every planning job comes from the dispenser, travels in hand and lands before work',()=>{
+ const ids=Object.keys(goals);
+ assert.deepEqual(scenes.filter(s=>s.kind==='issue').map(s=>s.goal),ids);
+ assert.deepEqual(scenes.filter(s=>s.kind==='take').map(s=>s.from),[6,4,1]);
+ assert.deepEqual(waiting(scenes[0]),ids);
+ assert.deepEqual(waiting(scenes.at(-1)),[]);
+ for(const id of ids){
+  const trip=scenes.filter(s=>s.goal===id);
+  const steps=trip.filter(s=>s.kind!=='walk'&&s.kind!=='carry');
+  assert.deepEqual(steps.map(s=>s.kind),['issue','take','place']);
+  const [issue,take,place]=steps;
+  assert.equal(issue.goals[id],'ready');
+  assert.equal(take.goals[id],'tray');
+  assert.deepEqual(issue.b,take.a);
+  assert.ok(waiting(take).includes(id));
+  assert.ok(!waiting(sample(take.end)).includes(id));
+  for(const s of trip.filter(s=>s.kind==='carry'||s.kind==='place'))assert.equal(s.goals[id],'hand');
+  for(const [s,d] of [[take,outlet],[place,dock(place.from,0)]]){
+   assert.ok(Math.abs(s.a.x+44*scale*s.face-d.x)<.001);
+   assert.ok(Math.abs(s.a.y-31*scale-d.y)<.001);
+  }
+  assert.equal(sample(place.end).goals[id],'desk');
+  assert.deepEqual(trip.at(-1).b,home(place.from));
+ }
+ for(const s of scenes){
+  for(const a of assignments(s)){
+   if(a.role==='Planning')assert.equal(s.goals[a.ticket],'desk');
+   if(['Collecting','Carrying'].includes(a.role))assert.equal(a.ticket,s.goal);
+  }
+ }
+ assert.deepEqual(scenes.at(-1).goals,{'G-11':'filed','G-12':'filed','G-13':'desk'});
 });

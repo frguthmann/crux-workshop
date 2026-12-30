@@ -7,5 +7,5 @@ const cel=(n,pose)=>'actors/v5-a'+n+'-'+pose+'.png';
 const folder='actors/v7-handoff-prop-0.png';
 const art='atelier-flex-demo.webp';
 const files=[art,folder,...cruxCharacters.flatMap((_,i)=>poses.map(p=>cel(i,p))),
-  ...new Set(scenes.filter(s=>s.kind==='lift').map(s=>atlas(s.from-1,s.face)))];
+  ...new Set(scenes.filter(s=>s.kind==='lift'||s.kind==='take').map(s=>atlas(s.from-1,s.face)))];
 export {atlas,cel,folder,art,files};
