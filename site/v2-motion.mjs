@@ -91,7 +91,7 @@ export function createMotion(){
   function trim(now){paths=paths.filter(path=>path.end>now);}
   function update(next,now,reduced=false){
     trim(now);
-    if(!last||last.stale||next.stale||reduced){
+    if(!last||last.stale||next.stale||next.resync||reduced){
       paths=[];
     }else for(const [i,a] of next.agents.entries()){
       const old=last.agents[i],p=a.place;

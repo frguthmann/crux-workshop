@@ -150,3 +150,35 @@ test('all six routes can overlap, stay in the aisles and reach their own benches
     assert.ok(m.frame(at+30).every(p=>!p));
   }
 });
+test('a cancelled ticket drops out of a trip, and a reconnect starts at the latest observation',()=>{
+  const free=viewOf(snapshot([],ids.slice(0,1)));
+  const active=viewOf(snapshot([worker(1)]));
+  const m=createMotion();
+  m.update(free,0);
+  m.update(active,1);
+  assert.equal(m.frame(1)[0].pending.id,ids[0]);
+  m.update(viewOf(snapshot([worker(1,'implementer',ids[1])])),2);
+  assert.equal(m.frame(2)[0].pending,null);
+  for(let t=2;t<15;t+=.05)assert.ok(!m.frame(t)[0]?.order);
+  m.update(free,16,true);
+  m.update({...active,resync:true},17);
+  assert.ok(m.frame(17).every(p=>!p));
+});
+test('simultaneous pickups use distinct IDs and reserve the cabinet only while collecting',()=>{
+  const m=createMotion();
+  m.update(viewOf(snapshot([],ids.slice(0,2))),0);
+  m.update(viewOf(snapshot([worker(1),worker(2)])),1);
+  let together=false;
+  const deliveries=new Set();
+  for(let t=1;t<30;t+=1/60){
+    const poses=m.frame(t).filter(Boolean);
+    if(poses.filter(p=>p.kind==='walk').length===2)together=true;
+    assert.ok(poses.filter(p=>p.kind==='pickup').length<2);
+    for(const p of poses){
+      if(p.order)assert.equal(p.order,ids[p.from-1]);
+      if(p.kind==='deliver')deliveries.add(p.order);
+    }
+  }
+  assert.ok(together);
+  assert.equal(deliveries.size,2);
+});
