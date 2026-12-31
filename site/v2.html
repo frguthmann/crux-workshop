@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Crux Workshop · Live V2</title>
+<link rel="stylesheet" href="./flexible-demo.css">
+<link rel="stylesheet" href="./v2.css">
+</head>
+<body>
+<main>
+<header>
+  <h1>Crux Workshop <small>V2</small></h1>
+  <b id="free"></b><span id="signal" role="status">Connecting</span>
+</header>
+<div id="view">
+  <div id="world">
+    <canvas width="1224" height="1480" role="img" aria-label="Live workshop floor with six benches, shared cabinet and final gate"></canvas>
+    <button id="shelf" aria-label="Inspect ticket cabinet"></button>
+    <button id="reader" class="paper-hit" aria-label="Inspect final gate"></button>
+    <button id="monitor" class="paper-hit" aria-label="Inspect Jarvis"></button>
+  </div>
+</div>
+<aside>
+  <section class="console">
+    <div class="summary"><div><strong id="summary">Waiting for the feed</strong>
+    <p id="fresh">Read-only workshop</p></div><button id="refresh">Refresh</button></div>
+    <p id="warning" hidden></p>
+  </section>
+  <button id="cabinet"><b>Ticket cabinet</b><span id="stock">Unverified</span> ›</button>
+  <section class="team">
+    <div class="heading"><h2>Workshop crew</h2><span>* Requested model</span></div>
+    <div id="list"></div>
+  </section>
+  <section class="systems">
+    <div class="heading"><h2>Operations</h2><span>Read-only</span></div>
+    <div id="systems"></div>
+  </section>
+  <footer><a href="./index.html">Classic view</a><a href="./flexible-demo.html">Fictional replay</a></footer>
+</aside>
+</main>
+<dialog id="details" aria-labelledby="heading">
+  <form method="dialog"><button aria-label="Close details">×</button></form>
+  <small id="context"></small><h2 id="heading"></h2>
+  <div id="body"></div>
+</dialog>
+<script type="module" src="./v2.mjs"></script>
+</body>
+</html>
