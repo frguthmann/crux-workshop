@@ -2,18 +2,8 @@
 import {replay,goals,target,readyTickets,planners} from './flexible-demo-model.mjs';
 import {HANDOFF_ART as art} from './handoff-art.mjs';
 
-export const scale=1.2;
-export const rows=[[4,2,5],[1,3,6]];
-const row=p=>rows[0].includes(p)?0:1;
-export const center=p=>p==='gate'?752:212+400*rows[row(p)].indexOf(p);
-export const edge=p=>p==='gate'?1250:458+396*row(p);
-// Clear the highest point of the task lamps and tool signs.
-export const aisle=p=>edge(p)-(p==='gate'?115:153);
-export const home=p=>({x:center(p)-82,y:edge(p)+43});
-export const dock=(p,copy)=>({
-  x:center(p)+(p==='gate'?0:67),
-  y:edge(p)+17-(p===2?copy*12:0)
-});
+import {scale,rows,row,center,edge,aisle,home,dock,columns,rackSize,drawerOf,cabinetSlot,intake} from './flexible-layout.mjs';
+export {scale,rows,row,center,edge,aisle,home,dock,columns,rackSize,drawerOf,cabinetSlot,intake};
 function grip(p,copy,face){
   return reach(dock(p,copy),face);
 }
@@ -33,14 +23,6 @@ function available(p){
   return jobs[p].state!=='active'&&!seated.includes(p)&&
     !Object.keys(planners).some(id=>planners[id]===p&&custody[id]==='desk');
 }
-// Fixed addresses keep neighbours still when a folder is removed.
-// Two rows on display, then as many three-pocket drawers as needed.
-export const columns=3, rackSize=2*columns;
-export const drawerOf=index=>Math.max(0,Math.floor(index/columns)-1);
-export const cabinetSlot=index=>({
-  x:146+(index%columns)*136,
-  y:index<rackSize?108+Math.floor(index/columns)*55:240
-});
 export function createCabinet(initial=[]){
   const slots=[...initial];
   if(new Set(slots).size!==slots.length)throw Error('Duplicate ready ticket');
@@ -318,8 +300,4 @@ export function sample(time){
   const frame=s.distance?Math.floor(s.distance*t/21)%4:Math.min(5,Math.floor(t*6));
   return {...s,t,frame:['lower','place','deposit','deliver'].includes(s.kind)?5-frame:frame,
     x:s.a.x+(s.b.x-s.a.x)*t,y:s.a.y+(s.b.y-s.a.y)*t};
-}
-export function intake(t){
-  // Powered rollers take the folder from the dock through the steel opening.
-  return center('gate')+269*t*t*(3-2*t);
 }
