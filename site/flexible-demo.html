@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Crux Workshop · The second pass</title>
+<link rel="stylesheet" href="./flexible-demo.css">
+</head>
+<body>
+<main>
+<header>
+  <h1>Crux Workshop</h1><b id="free"></b><span>Fictional replay</span>
+</header>
+<div id="view" aria-label="Workshop floor">
+  <div id="world"><canvas width="1224" height="1480" role="img" aria-label="The six benches, cabinet, sofa and final gate"></canvas>
+  <button id="delivery" class="paper-hit" hidden tabindex="-1" aria-label="View carried folder"></button>
+  <button id="reader" class="paper-hit" hidden aria-label="View gate ticket T-0165"></button>
+  <button id="dispenser" class="paper-hit" aria-label="Inspect the goal dispenser"></button>
+  <button id="shelf" aria-label="Open the ready cabinet"></button></div>
+</div>
+<aside>
+  <section class="console" aria-label="Playback">
+  <div class="message" aria-live="polite">
+    <img id="lead" width="56" height="58" alt="">
+    <div><button id="subject" aria-label="Inspect G-11">G-11</button> <strong id="verdict"></strong><span id="status"></span></div>
+  </div>
+  <div class="transport">
+    <button id="play" disabled>Loading</button>
+    <button id="prev" aria-label="Previous chapter">‹</button>
+    <button id="next" aria-label="Next chapter">›</button>
+    <input id="seek" aria-label="Replay position" type="range" min="0" step="any" value="0">
+    <time id="clock"></time>
+    <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option></select>
+    <button id="camera" aria-label="Switch between full room and courier tracking" aria-pressed="false">Follow</button>
+  </div>
+  </section>
+  <p class="legend">Tap a ticket for links <span>* Requested model</span></p>
+  <nav aria-label="Jump to a chapter"></nav>
+  <button id="cabinet"><b>Ready cabinet</b><span id="stock">6 tickets · 3 goals</span> ›</button>
+  <div class="clips"><button id="issue">G-11 pickup</button><button id="second">G-12 pickup</button><button id="sit">Free Crux</button><button id="feed">Gate intake</button></div>
+  <section class="story"><h2 id="title"></h2><p id="note"></p></section>
+  <section class="team">
+    <h2>Workshop crew</h2>
+    <div id="list"></div>
+  </section>
+</aside>
+</main>
+<dialog id="assignment" aria-labelledby="person">
+  <form method="dialog"><button aria-label="Close assignment">×</button></form>
+  <img id="portrait" alt="" width="96" height="105"><small>Fictional assignment</small><h2 id="person"></h2>
+  <h3 id="task"></h3><p id="engine"></p>
+  <p id="stored" hidden></p>
+  <div id="references" hidden>
+    <p id="ticketTitle"></p>
+    <div id="links"></div>
+    <p class="source-note">GitHub documents are real. Replay activity is fictional.</p>
+  </div>
+</dialog>
+<dialog id="drawers" aria-labelledby="heading">
+  <form method="dialog"><button aria-label="Close cabinet">×</button></form>
+  <small>Fictional replay</small>
+  <h2 id="heading">Ready cabinet</h2>
+  <h3 id="inventory">Ready tickets · 6</h3>
+  <ul id="ready"></ul>
+  <h3 id="remaining">Ready goals</h3>
+  <ul id="goals"></ul>
+  <p>Readiness is fictional. Ticket links open the original files on GitHub.</p>
+</dialog>
+<script type="module" src="./flexible-demo.mjs"></script>
+</body>
+</html>
